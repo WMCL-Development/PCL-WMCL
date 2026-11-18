@@ -102,15 +102,6 @@ public static class AndroidBootstrap
         LastError = exception.ToString();
     }
 
-    /// <summary>最近的启动/运行标记，供诊断文件使用。</summary>
-    public static string RecentBreadcrumbs
-    {
-        get
-        {
-            lock (_lock) return _recent.ToString();
-        }
-    }
-
     /// <summary>记录一条启动进度，崩溃时用于定位卡在哪一步。</summary>
     public static void Breadcrumb(string message)
     {

@@ -39,9 +39,7 @@ public sealed class DesktopShell : UserControl
     {
         var panMain = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-            // 页面内容比可用区域高时不要画到标题栏上（小屏 + 界面缩放时容易出现）。
-            ClipToBounds = true
+            ColumnDefinitions = new ColumnDefinitions("Auto,*")
         };
         Grid.SetColumn(_leftHost, 0);
         panMain.Children.Add(_leftHost);

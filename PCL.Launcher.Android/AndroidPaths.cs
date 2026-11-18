@@ -20,23 +20,6 @@ public static class AndroidPaths
 
             Directory.CreateDirectory(root);
             Environment.SetEnvironmentVariable("PCL_ANDROID_ROOT", root);
-
-            // EasyTier 的 core/cli 以 lib*.so 随 APK 分发在 nativeLibraryDir，
-            // 该目录允许执行；shared-local 里的路径在 Android 上既不存在也不能执行。
-            var nativeDir = context.ApplicationInfo?.NativeLibraryDir;
-            if (!string.IsNullOrWhiteSpace(nativeDir))
-            {
-                foreach (var (env, file) in new[]
-                         {
-                             ("PCL_EASYTIER_CORE_PATH", "libeasytier-core.so"),
-                             ("PCL_EASYTIER_CLI_PATH", "libeasytier-cli.so")
-                         })
-                {
-                    var candidate = Path.Combine(nativeDir, file);
-                    if (File.Exists(candidate))
-                        Environment.SetEnvironmentVariable(env, candidate);
-                }
-            }
         }
         catch (Exception)
         {
