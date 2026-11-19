@@ -21,6 +21,7 @@ public class MainActivity : AvaloniaMainActivity
     {
         base.OnCreate(savedInstanceState);
         AndroidPermissions.Activity = this;
+        AndroidFilePicker.Initialize(this);
         AndroidBootstrap.Breadcrumb("activity: onCreate");
 
         // 必须在 Activity 创建之后再申请：应用初始化阶段还没有 Activity，
@@ -31,6 +32,8 @@ public class MainActivity : AvaloniaMainActivity
     protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
     {
         base.OnActivityResult(requestCode, resultCode, data);
+        if (AndroidFilePicker.OnActivityResult(requestCode, resultCode, data))
+            return;
         AndroidVpnController.OnActivityResult(requestCode, resultCode);
     }
 
@@ -46,9 +49,26 @@ public class MainActivity : AvaloniaMainActivity
             AndroidVpnController.RefreshNotification();
     }
 
+    protected override void OnPause()
+    {
+        base.OnPause();
+
+        // 浏览器 OAuth 回调需要启动器在后台也能响应 localhost 请求，
+        // 否则系统冻结进程后浏览器会报 ERR_CONNECTION_TIMED_OUT。
+        if (PCL.WebServer.IsWebServerRunning("oauth/NatayarkID"))
+            OAuthKeepAliveService.Start(this);
+    }
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        OAuthKeepAliveService.Stop(this);
+    }
+
     protected override void OnDestroy()
     {
         base.OnDestroy();
+        OAuthKeepAliveService.Stop(this);
         AndroidRuntimeSetup.Shutdown();
     }
 }

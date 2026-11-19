@@ -19,6 +19,12 @@ public static partial class Modpack
     /// <summary>异步版本：Android 上不会阻塞 UI 线程。</summary>
     public static async Task ModpackInstallAsync()
     {
+        _ = ModpackInstallAsync();
+    }
+
+    /// <summary>异步版本：Android 上不会阻塞 UI 线程。</summary>
+    public static async Task ModpackInstallAsync()
+    {
         if (!RestrictedFeatures.Check("modpack-install"))
             return;
         var file = await SystemDialogs.SelectFileAsync(

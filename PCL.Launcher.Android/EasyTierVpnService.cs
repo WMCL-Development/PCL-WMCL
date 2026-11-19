@@ -28,6 +28,9 @@ public sealed class EasyTierVpnService : VpnService
 
     private ParcelFileDescriptor? _descriptor;
 
+    /// <summary>本次要使用的虚拟 IPv4，启动前由 EasyTier 流程设置。</summary>
+    public static string RequestedIpv4 = "10.126.126.2";
+
     /// <summary>tun 的文件描述符；-1 表示未建立。</summary>
     public static int Fd { get; private set; } = -1;
 
@@ -63,7 +66,7 @@ public sealed class EasyTierVpnService : VpnService
             var builder = new Builder(this)
                 .SetSession("PCL CE EasyTier")
                 .SetMtu(1380)
-                .AddAddress("10.126.126.2", 24)
+                .AddAddress(RequestedIpv4, 24)
                 .AddRoute("10.126.126.0", 24)
                 .AddDnsServer("223.5.5.5");
             builder.SetConfigureIntent(null);
