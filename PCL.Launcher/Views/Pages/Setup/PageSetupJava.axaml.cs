@@ -367,7 +367,20 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
         {
             await combo.WaitForExitAsync();
             foreach (var home in installed)
-                await AddAndReportAsync(JavaExecutableLayout.GetJavaExePath(home));
+            {
+                var javaExe = JavaExecutableLayout.GetJavaExePath(home);
+                if (provider.CreateEntry(javaExe) is { } entry)
+                {
+                    // Android cannot execute the downloaded java binary as a child
+                    // process, so its provider supplies the parsed entry directly.
+                    JavaRuntime.Javas.AddOrUpdate(entry);
+                    HintService.Show(Hints.Success(Lang.Text("Setup.Java.Added")));
+                }
+                else
+                {
+                    await AddAndReportAsync(javaExe);
+                }
+            }
             _loader.Start(true, true);
         }
         catch (Exception ex) when (ex is OperationCanceledException or ThreadInterruptedException)

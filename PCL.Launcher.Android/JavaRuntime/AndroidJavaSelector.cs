@@ -43,14 +43,14 @@ internal static class AndroidJavaSelector
         return version is null || (version >= minVersion && version <= maxVersion);
     }
 
-    private static JavaEntry CreateEntry(JavaRuntimePackage package, string home)
+    internal static JavaEntry CreateEntry(JavaRuntimePackage package, string home)
     {
         var version = VersionOf(package.Major, package.Version)
             ?? new Version(package.Major, 0, 0, 0);
         return new JavaEntry
         {
             Installation = new JavaInstallation(
-                home, version, JavaBrandType.OpenJDK, MachineType.ARM64, true, false),
+                Path.Combine(home, "bin"), version, JavaBrandType.OpenJDK, MachineType.ARM64, true, false),
             IsEnabled = true,
             Source = JavaSource.AutoInstalled
         };

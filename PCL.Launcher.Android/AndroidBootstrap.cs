@@ -120,6 +120,7 @@ public static class AndroidBootstrap
         try
         {
             await JavaService.EnsureStartedAsync();
+            AndroidJavaRuntimeProvider.RegisterInstalledRuntimes();
             Breadcrumb("bootstrap: Java 服务已就绪");
         }
         catch (Exception exception)

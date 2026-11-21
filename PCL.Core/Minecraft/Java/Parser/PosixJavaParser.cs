@@ -53,7 +53,7 @@ public sealed class PosixJavaParser : JavaParserBase
         {
             return File.ResolveLinkTarget(path, true)?.FullName ?? path;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
         {
             return path;
         }
