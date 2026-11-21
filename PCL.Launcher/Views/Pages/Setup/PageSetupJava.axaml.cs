@@ -349,6 +349,7 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
                                 // the loader's own worker thread; progress arrives from
                                 // async download continuations, where it would always be
                                 // true and every update would be ignored.
+                                LauncherCommon.Log($"[JDK] loader progress {option}: {value:F3}", LauncherLogLevel.Developer);
                                 loader.Progress = Math.Clamp(value, 0d, 1d);
                             },
                             loader.AbortedToken)
