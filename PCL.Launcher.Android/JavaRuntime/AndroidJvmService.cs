@@ -89,6 +89,7 @@ public sealed class AndroidJvmService : Service
                           ?? throw new InvalidOperationException("请求的 Java 版本没有 Android 发行包。");
             var runtime = JavaRuntimeInstaller.FindInstalled(AndroidJavaPaths.Runtimes(this), package)
                           ?? throw new InvalidOperationException("找不到已校验的 Android JDK。");
+            InjectAwtXawtDummy(runtime);
 
             var home = AndroidJavaPaths.Home(this);
             var temp = Path.Combine(CacheDir!.AbsolutePath, "jvm");
@@ -130,6 +131,26 @@ public sealed class AndroidJvmService : Service
                 // The caller observes Binder death after the result and HotSpot output are on disk.
                 Process.KillProcess(Process.MyPid());
             }
+        }
+    }
+
+    /// <summary>
+    /// FCL and Amethyst copy a small libawt_xawt.so dummy from the APK into the runtime
+    /// before launching Cacio. Android has no real X11 backend; the dummy only satisfies
+    /// AWT's native lookup. Keep the same behavior so a game jar cannot fail on it.
+    /// </summary>
+    private void InjectAwtXawtDummy(InstalledJavaRuntime runtime)
+    {
+        var source = Path.Combine(ApplicationInfo?.NativeLibraryDir ?? string.Empty, "libawt_xawt.so");
+        var target = Path.Combine(runtime.LibraryDirectory, "libawt_xawt.so");
+        try
+        {
+            if (File.Exists(source) && !File.Exists(target))
+                File.Copy(source, target);
+        }
+        catch (IOException)
+        {
+            // The runtime may already contain its own copy; a missing dummy is not fatal.
         }
     }
 
