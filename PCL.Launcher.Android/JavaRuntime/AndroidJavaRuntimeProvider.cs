@@ -30,7 +30,8 @@ internal sealed class AndroidJavaRuntimeProvider : IJavaRuntimeProvider
             new Progress<JavaInstallProgress>(value => progress(
                 value.Stage.ToString(),
                 package.ArchiveSize == 0 ? 0 : Math.Clamp((double)value.Bytes / package.ArchiveSize, 0, 1))),
-            token);
+            token,
+            package.ArchiveUris);
         return installed.Directory;
     }
 
