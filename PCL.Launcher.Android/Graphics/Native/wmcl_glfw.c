@@ -120,9 +120,7 @@ static int enqueue(Event value)
 int wmcl_glfw_post_touch(double x, double y, int action)
 {
     if (action != GLFW_RELEASE && action != GLFW_PRESS && action != GLFW_REPEAT) return 0;
-    int queued = enqueue((Event){ .x=x, .y=y, .action=action });
-    WMCL_LOGI("post_touch x=%.1f y=%.1f action=%d queued=%d", x, y, action, queued);
-    return queued;
+    return enqueue((Event){ .x=x, .y=y, .action=action });
 }
 
 int wmcl_glfw_post_cursor(double x, double y)
@@ -344,9 +342,6 @@ void glfwPollEvents(void)
             window.cursor_y=ev.y;
         }
         GLFWwindow *callback_window = window.callback_window ? window.callback_window : w;
-        WMCL_LOGI("poll event w=%p cw=%p x=%.1f y=%.1f cursor=%.1f,%.1f action=%d cursor_cb=%p mouse_cb=%p",
-                  (void*)w, (void*)callback_window, ev.x, ev.y, window.cursor_x, window.cursor_y,
-                  ev.action, (void*)window.cursor, (void*)window.mouse);
         if (window.cursor) window.cursor(callback_window, window.cursor_x, window.cursor_y);
         if (ev.action != GLFW_REPEAT && window.mouse_down != ev.action) {
             window.mouse_down=ev.action;
