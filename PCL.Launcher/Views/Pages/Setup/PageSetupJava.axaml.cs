@@ -210,7 +210,13 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
         };
 
         var btnEnableSwitch = new MyIconButton();
-        item.Buttons = [btnOpenFolder, btnInfo, btnEnableSwitch];
+        var btnDelete = new MyIconButton
+        {
+            SvgIcon = "lucide/trash-2"
+        };
+        btnDelete.SetLocalizedValue(ToolTip.TipProperty, "Common.Action.Delete");
+        btnDelete.Click += async (_, _) => await DeleteJavaAsync(entry);
+        item.Buttons = [btnOpenFolder, btnInfo, btnEnableSwitch, btnDelete];
 
         btnEnableSwitch.Click += (_, _) =>
         {
@@ -430,6 +436,67 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
         {
             BtnAdd.IsEnabled = true;
         }
+    }
+
+    private async Task DeleteJavaAsync(JavaEntry entry)
+    {
+        var result = await DialogService.Instance.ShowAsync(
+            new TextDialogRequest
+            {
+                Title = Lang.Text("Setup.Java.Delete.Title"),
+                Content = Lang.Text("Setup.Java.Delete.Message",
+                    PageSetupJavaViewModel.BuildTitle(entry)),
+                Buttons = DialogButtons.From(
+                    DialogButton.Create(Lang.Text("Common.Action.Delete")),
+                    DialogButton.Create(Lang.Text("Common.Action.Cancel"))),
+                IsWarn = true
+            });
+        if (result.Button != 1) return;
+
+        try
+        {
+            if (GetManagedRuntimeRoot(entry.Installation.JavaFolder) is { } root)
+                await Task.Run(() => Directory.Delete(root, true));
+
+            JavaRuntime.Javas.Remove(entry);
+            if (string.Equals(Config.Launch.SelectedJava, entry.Installation.JavaExePath,
+                    StringComparison.OrdinalIgnoreCase)
+                || Config.Launch.SelectedJava.Contains(entry.Installation.JavaExePath,
+                    StringComparison.OrdinalIgnoreCase))
+                Config.Launch.SelectedJava = "";
+
+            HintService.Show(Hints.Success(Lang.Text("Setup.Java.Deleted")));
+            _loader.Start(true, true);
+        }
+        catch (Exception ex)
+        {
+            LauncherCommon.Log(ex, Lang.Text("Setup.Java.DeleteFailed"), LauncherLogLevel.Hint,
+                userSummary: Lang.Text("Setup.Java.DeleteFailed"));
+            HintService.Show(Hints.Error(Lang.Text("Setup.Java.DeleteFailed")));
+        }
+    }
+
+    private static string? GetManagedRuntimeRoot(string javaFolder)
+    {
+        var home = Directory.GetParent(javaFolder)?.FullName;
+        if (home is null) return null;
+
+        // Android installer drops a marker at the version root; for Java 8 the actual
+        // runtime home is one level below it.
+        foreach (var candidate in new[] { home, Directory.GetParent(home)?.FullName })
+        {
+            if (candidate is not null
+                && File.Exists(Path.Combine(candidate, ".wmcl-sha256")))
+                return candidate;
+        }
+
+        var managedRoot = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            ".minecraft", "runtime");
+        return home.StartsWith(managedRoot + Path.DirectorySeparatorChar,
+            StringComparison.OrdinalIgnoreCase)
+            ? home
+            : null;
     }
 
     private async Task AddAndReportAsync(string javaExePath)
