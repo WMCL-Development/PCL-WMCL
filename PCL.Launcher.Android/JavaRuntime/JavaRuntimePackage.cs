@@ -16,6 +16,27 @@ internal sealed record JavaRuntimePackage(int Major, string Version, long Archiv
 
     public Uri ArchiveUri => new($"{ReleaseBase}jdk{Major}-android-arm64.tar.xz");
 
+    // GitHub Releases is the canonical source, but it is frequently slow or blocked in
+    // mainland China. Try the same immutable asset through public prefixes before giving up.
+    private static readonly string[] MirrorPrefixes =
+    [
+        "https://ghfast.top/",
+        "https://ghproxy.net/",
+        "https://gh-proxy.com/"
+    ];
+
+    public IReadOnlyList<Uri> ArchiveUris
+    {
+        get
+        {
+            var primary = ArchiveUri;
+            var sources = new List<Uri> { primary };
+            foreach (var mirror in MirrorPrefixes)
+                sources.Add(new Uri(mirror + primary.AbsoluteUri));
+            return sources;
+        }
+    }
+
     public override string ToString() => $"Java {Major} ({Version})";
 }
 

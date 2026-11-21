@@ -100,7 +100,7 @@ public static class FileDownloader
             foreach (var url in urlList)
                 try
                 {
-                    await DownloadSingleAsync(
+                    await DownloadWithSlowFallbackAsync(
                             url,
                             localPath,
                             useBrowserUserAgent,
@@ -135,6 +135,85 @@ public static class FileDownloader
         }
 
         throw new IOException($"下载失败：{localPath}", lastException);
+    }
+
+    private static readonly TimeSpan SlowFallbackGrace = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan SlowFallbackStall = TimeSpan.FromSeconds(20);
+    private const long SlowFallbackMinBytes = 1_000_000;
+
+    /// <summary>
+    /// The launcher's downloader already retries another URL after a hard failure. This
+    /// wrapper also handles the "connected but unusable" case: when a URL has stuttered or
+    /// delivered almost nothing for 15–20 seconds, cancel it and let the next mirror start.
+    /// It is opt-in per DownloadFile so normal single-source downloads are unaffected.
+    /// </summary>
+    private static async Task DownloadWithSlowFallbackAsync(
+        string url,
+        string localPath,
+        bool useBrowserUserAgent,
+        string customUserAgent,
+        CancellationToken cancellationToken,
+        bool enableParallelChunks,
+        DownloadFile? trackedFile)
+    {
+        if (trackedFile is not { PreferSlowFallback: true, Urls.Count: > 1 })
+        {
+            await DownloadSingleAsync(
+                    url,
+                    localPath,
+                    useBrowserUserAgent,
+                    customUserAgent,
+                    cancellationToken,
+                    enableParallelChunks,
+                    trackedFile)
+                .ConfigureAwait(false);
+            return;
+        }
+
+        using var fallbackCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var downloadTask = DownloadSingleAsync(
+            url, localPath, useBrowserUserAgent, customUserAgent,
+            fallbackCts.Token, enableParallelChunks, trackedFile);
+        var started = Stopwatch.StartNew();
+        var lastProgress = Stopwatch.StartNew();
+        var lastBytes = trackedFile.DownloadedBytes;
+
+        try
+        {
+            while (!downloadTask.IsCompleted)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken).ConfigureAwait(false);
+                var bytes = trackedFile.DownloadedBytes;
+                if (bytes != lastBytes)
+                {
+                    lastBytes = bytes;
+                    lastProgress.Restart();
+                }
+
+                if ((started.Elapsed > SlowFallbackGrace && bytes < SlowFallbackMinBytes)
+                    || lastProgress.Elapsed > SlowFallbackStall)
+                {
+                    fallbackCts.Cancel();
+                    try
+                    {
+                        await downloadTask.ConfigureAwait(false);
+                    }
+                    catch
+                    {
+                        // Expected after cancelling the slow attempt.
+                    }
+
+                    throw new SlowDownloadSourceException(
+                        $"下载源响应过慢，切换镜像：{url}");
+                }
+            }
+
+            await downloadTask.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new SlowDownloadSourceException($"下载源响应过慢，切换镜像：{url}");
+        }
     }
 
     private static async Task DownloadSingleAsync(
@@ -498,3 +577,5 @@ internal enum DownloadRequestKind
     RangeProbe,
     RangeSegment
 }
+
+internal sealed class SlowDownloadSourceException(string message) : IOException(message);

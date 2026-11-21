@@ -257,12 +257,11 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
             var choice = await DialogService.Instance.ShowAsync(new SelectDialogRequest
             {
                 Title = Lang.Text("Setup.Java.Add.Download"),
-                Options = provider.Options.Select(text => new DialogOption { Text = text }).ToList()
+                Options = provider.Options.Select(text => new DialogOption { Text = text }).ToList(),
+                MultiSelect = true
             });
-            if (choice.IsCanceled || choice.SelectedIndex is not { } index) return;
-            await RunRuntimeTaskAsync(
-                Lang.Text("Setup.Java.Task.Download"),
-                async progress => await provider.InstallAsync(index, progress, CancellationToken.None));
+            if (choice.IsCanceled || choice.SelectedIndices is not { Count: > 0 } selected) return;
+            await DownloadProviderRuntimesAsync(provider, selected);
             return;
         }
 
@@ -321,6 +320,71 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
         path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
         || path.EndsWith(".tar.xz", StringComparison.OrdinalIgnoreCase)
         || path.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Downloads one or more provider runtimes through the shared loader taskbar. Each
+    /// selected JDK is a separate step; the taskbar cancel button aborts the loader, whose
+    /// token is passed into the provider download so HTTP and unzip stop as well.
+    /// </summary>
+    private async Task DownloadProviderRuntimesAsync(
+        IJavaRuntimeProvider provider,
+        IReadOnlyList<int> selected)
+    {
+        var installed = new List<string>();
+        var task = new Loading.LoaderTask<int, int>(
+            Lang.Text("Setup.Java.Task.Download"),
+            loader =>
+            {
+                for (var step = 0; step < selected.Count; step++)
+                {
+                    if (loader.IsAborted) return;
+                    var option = selected[step];
+                    var current = step;
+                    loader.DisplayNameFactory = () => provider.Options[option];
+                    loader.Progress = (double)current / selected.Count;
+                    var home = provider.InstallAsync(
+                            option,
+                            (stage, value) =>
+                            {
+                                _ = stage;
+                                if (loader.IsAborted) return;
+                                loader.Progress = (current + Math.Clamp(value, 0d, 1d)) / selected.Count;
+                            },
+                            loader.AbortedToken)
+                        .GetAwaiter().GetResult();
+                    installed.Add(home);
+                    loader.Progress = (double)(current + 1) / selected.Count;
+                }
+            })
+        {
+            ProgressWeight = 1d
+        };
+        var combo = new Loading.LoaderCombo<object>(
+            Lang.Text("Setup.Java.Task.Download"), [task]);
+        Loading.LoaderTaskbarAdd(combo);
+        BtnAdd.IsEnabled = false;
+        try
+        {
+            await combo.WaitForExitAsync();
+            foreach (var home in installed)
+                await AddAndReportAsync(JavaExecutableLayout.GetJavaExePath(home));
+            _loader.Start(true, true);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ThreadInterruptedException)
+        {
+            HintService.Show(Hints.Info(Lang.Text("Common.Status.Cancelled")));
+        }
+        catch (Exception ex)
+        {
+            LauncherCommon.Log(ex, Lang.Text("Setup.Java.AddFailed"), LauncherLogLevel.Hint,
+                userSummary: Lang.Text("Setup.Java.AddFailed"));
+            HintService.Show(Hints.Error(Lang.Text("Setup.Java.AddFailed")));
+        }
+        finally
+        {
+            BtnAdd.IsEnabled = true;
+        }
+    }
 
     private async Task RunRuntimeTaskAsync(string title, Func<Action<string, double>, Task<string>> work)
     {

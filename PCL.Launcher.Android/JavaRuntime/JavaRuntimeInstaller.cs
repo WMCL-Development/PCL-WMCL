@@ -62,7 +62,8 @@ internal sealed class JavaRuntimeInstaller
     }
 
     public async Task<InstalledJavaRuntime> EnsureInstalledAsync(
-        JavaRuntimePackage package, IProgress<JavaInstallProgress>? progress, CancellationToken cancellationToken)
+        JavaRuntimePackage package, IProgress<JavaInstallProgress>? progress, CancellationToken cancellationToken,
+        IReadOnlyList<Uri>? sources = null)
     {
         ArgumentNullException.ThrowIfNull(package);
 
@@ -87,7 +88,7 @@ internal sealed class JavaRuntimeInstaller
             try
             {
                 Directory.CreateDirectory(payload);
-                await DownloadAsync(package, archive, progress, cancellationToken).ConfigureAwait(false);
+                await DownloadAsync(package, archive, progress, cancellationToken, sources).ConfigureAwait(false);
 
                 progress?.Report(new(JavaInstallStage.Extracting));
                 var progressSink = progress;
@@ -120,35 +121,101 @@ internal sealed class JavaRuntimeInstaller
     }
 
     private async Task DownloadAsync(JavaRuntimePackage package, string archive,
+        IProgress<JavaInstallProgress>? progress, CancellationToken cancellationToken,
+        IReadOnlyList<Uri>? sources)
+    {
+        var uris = sources is { Count: > 0 } ? sources : [package.ArchiveUri];
+        Exception? lastError = null;
+        for (var index = 0; index < uris.Count; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                await DownloadOneAsync(uris[index], package, archive, progress, cancellationToken)
+                    .ConfigureAwait(false);
+                return;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                lastError = exception;
+                TryDelete(archive);
+                if (index + 1 < uris.Count)
+                {
+                    progress?.Report(new(JavaInstallStage.Downloading, 0));
+                }
+            }
+        }
+
+        throw new IOException($"JDK 下载失败，已尝试 {uris.Count} 个下载源。", lastError);
+    }
+
+    private static readonly TimeSpan SlowSourceGrace = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan ReadStallTimeout = TimeSpan.FromSeconds(20);
+    private const long SlowSourceMinBytes = 1_000_000;
+
+    private async Task DownloadOneAsync(Uri uri, JavaRuntimePackage package, string archive,
         IProgress<JavaInstallProgress>? progress, CancellationToken cancellationToken)
     {
         using var downloadTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         downloadTimeout.CancelAfter(TimeSpan.FromMinutes(15));
         var token = downloadTimeout.Token;
+        var started = System.Diagnostics.Stopwatch.StartNew();
+
+        using var requestCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+        requestCts.CancelAfter(TimeSpan.FromSeconds(30));
+        HttpResponseMessage response;
         try
         {
-            progress?.Report(new(JavaInstallStage.Downloading));
-            using var response = await _client.GetAsync(package.ArchiveUri, HttpCompletionOption.ResponseHeadersRead,
-                token).ConfigureAwait(false);
+            response = await _client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, requestCts.Token)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && !token.IsCancellationRequested)
+        {
+            throw new TimeoutException($"连接下载源超时：{uri}");
+        }
+
+        using (response)
+        {
             response.EnsureSuccessStatusCode();
             if (response.Content.Headers.ContentLength is { } length && length != package.ArchiveSize)
                 throw new InvalidDataException("服务器返回的 JDK 安装包大小与发布清单不符。");
 
+            progress?.Report(new(JavaInstallStage.Downloading));
             await using var input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
-            await using var output = new FileStream(archive, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+            await using var output = new FileStream(archive, FileMode.Create, FileAccess.Write, FileShare.None,
                 bufferSize: DownloadBufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             var buffer = ArrayPool<byte>.Shared.Rent(DownloadBufferSize);
             try
             {
                 long total = 0, lastReport = 0;
-                int count;
-                while ((count = await input.ReadAsync(buffer.AsMemory(0, DownloadBufferSize), token)
-                           .ConfigureAwait(false)) != 0)
+                while (true)
                 {
+                    int count;
+                    using (var readCts = CancellationTokenSource.CreateLinkedTokenSource(token))
+                    {
+                        readCts.CancelAfter(ReadStallTimeout);
+                        try
+                        {
+                            count = await input.ReadAsync(buffer.AsMemory(0, DownloadBufferSize), readCts.Token)
+                                .ConfigureAwait(false);
+                        }
+                        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && !token.IsCancellationRequested)
+                        {
+                            throw new SlowDownloadSourceException($"下载源卡住：{uri}");
+                        }
+                    }
+
+                    if (count == 0) break;
                     total += count;
                     if (total > package.ArchiveSize)
                         throw new InvalidDataException("JDK 安装包超过发布清单指定的大小。");
+                    if (started.Elapsed > SlowSourceGrace && total < SlowSourceMinBytes)
+                        throw new SlowDownloadSourceException($"下载源过慢：{uri}");
                     await output.WriteAsync(buffer.AsMemory(0, count), token).ConfigureAwait(false);
                     hash.AppendData(buffer, 0, count);
                     if (total - lastReport >= ProgressInterval || total == package.ArchiveSize)
@@ -168,10 +235,6 @@ internal sealed class JavaRuntimeInstaller
             {
                 ArrayPool<byte>.Shared.Return(buffer);
             }
-        }
-        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
-        {
-            throw new TimeoutException("下载 JDK 超时，请重试。", exception);
         }
     }
 
@@ -304,3 +367,5 @@ internal sealed class JavaRuntimeInstaller
         }
     }
 }
+
+internal sealed class SlowDownloadSourceException(string message) : IOException(message);
