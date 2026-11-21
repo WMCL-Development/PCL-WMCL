@@ -23,6 +23,14 @@ public static partial class GameLaunch
     public static JavaLaunchPlan? CurrentLaunchPlan => _mcLaunchPlan;
 
     /// <summary>
+    /// Selects a Java runtime when the platform owns a runtime catalog instead of the
+    /// desktop scanner. Android installs its JDK into app-private storage, which the
+    /// desktop JavaManager never scans; returning an entry here also lets the argument
+    /// stage run before the runtime is actually downloaded.
+    /// </summary>
+    public static Func<Version, Version, IReadOnlySet<int>?, JavaEntry?>? PlatformJavaSelector { get; set; }
+
+    /// <summary>
     /// Selects the Java installation the argument builders should assume. Android hosts a
     /// downloaded runtime, so it supplies this instead of scanning the host system.
     /// </summary>

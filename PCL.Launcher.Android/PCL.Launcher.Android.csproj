@@ -56,6 +56,16 @@
                               Condition="Exists('NativeLibs/x86_64/libeasytier-cli.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-x64')" />
         <AndroidNativeLibrary Include="NativeLibs/x86_64/libeasytier_ffi.so"
                               Condition="Exists('NativeLibs/x86_64/libeasytier_ffi.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-x64')" />
+        <!-- Game runtime native pieces: WMCL's GLFW shim, MobileGlues as the desktop-GL translator,
+             LWJGL core/opengl natives and OpenAL. Fetched/extracted by scripts/fetch-wmcl-runtime-android.sh. -->
+        <AndroidNativeLibrary Include="NativeLibs/arm64-v8a/libwmcl_glfw.so" Condition="Exists('NativeLibs/arm64-v8a/libwmcl_glfw.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-arm64')" />
+        <AndroidNativeLibrary Include="NativeLibs/arm64-v8a/libGL.so" Condition="Exists('NativeLibs/arm64-v8a/libGL.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-arm64')" />
+        <AndroidNativeLibrary Include="NativeLibs/arm64-v8a/libawt_xawt.so" Condition="Exists('NativeLibs/arm64-v8a/libawt_xawt.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-arm64')" />
+        <AndroidNativeLibrary Include="NativeLibs/arm64-v8a/liblwjgl.so" Condition="Exists('NativeLibs/arm64-v8a/liblwjgl.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-arm64')" />
+        <AndroidNativeLibrary Include="NativeLibs/arm64-v8a/liblwjgl_opengl.so" Condition="Exists('NativeLibs/arm64-v8a/liblwjgl_opengl.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-arm64')" />
+        <AndroidNativeLibrary Include="NativeLibs/arm64-v8a/liblwjgl_stb.so" Condition="Exists('NativeLibs/arm64-v8a/liblwjgl_stb.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-arm64')" />
+        <AndroidNativeLibrary Include="NativeLibs/arm64-v8a/liblwjgl_tinyfd.so" Condition="Exists('NativeLibs/arm64-v8a/liblwjgl_tinyfd.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-arm64')" />
+        <AndroidNativeLibrary Include="NativeLibs/arm64-v8a/libopenal.so" Condition="Exists('NativeLibs/arm64-v8a/libopenal.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-arm64')" />
     </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="..\PCL.Core\PCL.Core.csproj" />
