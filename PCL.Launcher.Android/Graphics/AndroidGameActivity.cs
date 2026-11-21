@@ -22,6 +22,7 @@ public sealed class AndroidGameActivity : Activity
     private AndroidGameRequest? _request;
     private GameSurfaceView? _view;
     private TextView? _status;
+    private LinearLayout? _controls;
     private SurfaceCallback? _callback;
     private CancellationTokenSource? _run;
     private AndroidLwjglWindow? _window;
@@ -65,6 +66,7 @@ public sealed class AndroidGameActivity : Activity
             Gravity = GravityFlags.Center
         };
         root.AddView(_status, statusParams);
+        AddVirtualControls(root);
         SetContentView(root);
         EnterImmersiveMode();
     }
@@ -199,6 +201,78 @@ public sealed class AndroidGameActivity : Activity
             RunOnUiThread(() => ShowStatus(null));
     }
 
+    private void AddVirtualControls(FrameLayout root)
+    {
+        var density = Resources?.DisplayMetrics?.Density ?? 1;
+        int Dp(int value) => (int)(value * density);
+
+        _controls = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        _controls.SetBackgroundColor(Color.Argb(120, 0, 0, 0));
+        _controls.SetPadding(Dp(6), Dp(4), Dp(6), Dp(4));
+        var keys = new (string Label, int Key)[]
+        {
+            ("W", 87), ("A", 65), ("S", 83), ("D", 68),
+            ("空格", 32), ("Shift", 340), ("Esc", 256), ("E", 69), ("Enter", 257)
+        };
+        foreach (var (label, key) in keys)
+        {
+            var button = new Button(this) { Text = label, TextSize = 12 };
+            button.SetTextColor(Color.White);
+            button.SetBackgroundColor(Color.Argb(180, 60, 60, 60));
+            button.SetOnTouchListener(new KeyTouchListener(k => _window?.PushKey(k, 0, true, 0),
+                k => _window?.PushKey(k, 0, false, 0), key));
+            var parameters = new LinearLayout.LayoutParams(0, Dp(48), 1f);
+            parameters.SetMargins(Dp(2), 0, Dp(2), 0);
+            _controls.AddView(button, parameters);
+        }
+
+        var barParams = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent)
+        {
+            Gravity = GravityFlags.Bottom | GravityFlags.CenterHorizontal
+        };
+        root.AddView(_controls, barParams);
+    }
+
+    public override bool OnKeyDown(Keycode keyCode, KeyEvent? e)
+    {
+        if (TryMapKey(keyCode, out var key))
+        {
+            _window?.PushKey(key, 0, true, 0);
+            return true;
+        }
+        return base.OnKeyDown(keyCode, e);
+    }
+
+    public override bool OnKeyUp(Keycode keyCode, KeyEvent? e)
+    {
+        if (TryMapKey(keyCode, out var key))
+        {
+            _window?.PushKey(key, 0, false, 0);
+            return true;
+        }
+        return base.OnKeyUp(keyCode, e);
+    }
+
+    private static bool TryMapKey(Keycode keyCode, out int key)
+    {
+        key = keyCode switch
+        {
+            Keycode.W => 87,
+            Keycode.A => 65,
+            Keycode.S => 83,
+            Keycode.D => 68,
+            Keycode.Space => 32,
+            Keycode.ShiftLeft or Keycode.ShiftRight => 340,
+            Keycode.Escape => 256,
+            Keycode.E => 69,
+            Keycode.Enter => 257,
+            Keycode.Tab => 258,
+            _ => 0
+        };
+        return key != 0;
+    }
+
     private void Complete(Exception? error)
     {
         if (_completed) return;
@@ -305,6 +379,25 @@ public sealed class AndroidGameActivity : Activity
     {
         // Two-finger vertical drag: pixel delta -> GLFW wheel units.
         _window?.PushScroll(dx, dy);
+    }
+
+    private sealed class KeyTouchListener(Action<int> down, Action<int> up, int key)
+        : Java.Lang.Object, View.IOnTouchListener
+    {
+        public bool OnTouch(View? v, MotionEvent? e)
+        {
+            switch (e?.ActionMasked)
+            {
+                case MotionEventActions.Down:
+                    down(key);
+                    return true;
+                case MotionEventActions.Up:
+                case MotionEventActions.Cancel:
+                    up(key);
+                    return true;
+            }
+            return true;
+        }
     }
 
     private sealed class GameSurfaceView(

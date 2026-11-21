@@ -53,7 +53,7 @@ if (( ! shim_built )); then
 fi
 
 # The managed side calls these by name; fail the build rather than an APK launch.
-for sym in wmcl_glfw_post_touch wmcl_glfw_post_cursor wmcl_glfw_post_scroll wmcl_glfw_post_pointer; do
+for sym in wmcl_glfw_post_touch wmcl_glfw_post_cursor wmcl_glfw_post_scroll wmcl_glfw_post_pointer wmcl_glfw_post_key wmcl_glfw_post_char; do
     nm -D --defined-only "$out/libwmcl_glfw.so" | grep -q " T $sym$" ||
         { echo "libwmcl_glfw.so is missing $sym" >&2; exit 1; }
 done

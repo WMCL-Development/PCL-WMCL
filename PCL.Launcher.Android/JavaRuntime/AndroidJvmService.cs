@@ -211,6 +211,11 @@ public sealed class AndroidJvmService : Service
                         data.GetInt("dx"), data.GetInt("dy"));
                 else if (message.What == AndroidJvmSession.SurfaceMessage)
                     owner._graphics?.ReplaceSurface(data.GetParcelable("surface") as Surface);
+                else if (message.What == AndroidJvmSession.KeyMessage)
+                    owner._graphics?.Key(data.GetInt("key"), data.GetInt("scancode"),
+                        data.GetInt("action"), data.GetInt("mods"));
+                else if (message.What == AndroidJvmSession.CharMessage)
+                    owner._graphics?.Char(data.GetInt("codepoint"));
                 else if (message.What == AndroidJvmSession.ResizeMessage)
                     owner._graphics?.Resize(data.GetInt("width"), data.GetInt("height"));
             }

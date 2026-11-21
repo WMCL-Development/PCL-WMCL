@@ -40,7 +40,7 @@ typedef struct {
     GLFWwindowcontentscalefun scale;
 } Window;
 
-typedef struct { int width, height, action; double x, y, dx, dy; } Event;
+typedef struct { int width, height, action; double x, y, dx, dy; int key, scancode, mods; unsigned int codepoint; } Event;
 #define EVENT_CAPACITY 64
 static Event events[EVENT_CAPACITY];
 static atomic_uint read_pos, write_pos;
@@ -138,6 +138,20 @@ int wmcl_glfw_post_scroll(double x, double y)
 int wmcl_glfw_post_pointer(double x, double y, double dx, double dy)
 {
     return enqueue((Event){ .x=x, .y=y, .dx=dx, .dy=dy, .action=WMCL_EVENT_POINTER });
+}
+
+#define WMCL_EVENT_KEY 6
+#define WMCL_EVENT_CHAR 7
+
+int wmcl_glfw_post_key(int key, int scancode, int action, int mods)
+{
+    return enqueue((Event){ .key=key, .scancode=scancode, .action=action, .mods=mods,
+                            .width=WMCL_EVENT_KEY });
+}
+
+int wmcl_glfw_post_char(unsigned int codepoint)
+{
+    return enqueue((Event){ .codepoint=codepoint, .width=WMCL_EVENT_CHAR });
 }
 
 int wmcl_glfw_post_resize(int width, int height)
@@ -307,6 +321,14 @@ void glfwPollEvents(void)
         Event ev=events[head++ % EVENT_CAPACITY];
         atomic_store_explicit(&read_pos, head, memory_order_release);
         if (!window_exists) continue;
+        if (ev.width == WMCL_EVENT_KEY) {
+            if (window.key) window.key(w, ev.key, ev.scancode, ev.action, ev.mods);
+            continue;
+        }
+        if (ev.width == WMCL_EVENT_CHAR) {
+            if (window.character) window.character(w, ev.codepoint);
+            continue;
+        }
         if (ev.width) {
             video_mode.width=window.width=ev.width;
             video_mode.height=window.height=ev.height;
