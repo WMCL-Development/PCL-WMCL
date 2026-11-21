@@ -331,43 +331,63 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
         IReadOnlyList<int> selected)
     {
         var installed = new List<string>();
-        var task = new Loading.LoaderTask<int, int>(
-            Lang.Text("Setup.Java.Task.Download"),
-            loader =>
-            {
-                for (var step = 0; step < selected.Count; step++)
+        var combos = new List<Loading.LoaderCombo<object>>();
+        foreach (var option in selected)
+        {
+            var title = Lang.Text("Setup.Java.Task.Download") + " · " + provider.Options[option];
+            var task = new Loading.LoaderTask<int, int>(
+                title,
+                loader =>
                 {
-                    if (loader.IsAborted) return;
-                    var option = selected[step];
-                    var current = step;
                     loader.DisplayNameFactory = () => provider.Options[option];
-                    loader.Progress = (double)current / selected.Count;
                     var home = provider.InstallAsync(
                             option,
                             (stage, value) =>
                             {
                                 _ = stage;
                                 if (loader.IsAborted) return;
-                                loader.Progress = (current + Math.Clamp(value, 0d, 1d)) / selected.Count;
+                                loader.Progress = Math.Clamp(value, 0d, 1d);
                             },
                             loader.AbortedToken)
                         .GetAwaiter().GetResult();
-                    installed.Add(home);
-                    loader.Progress = (double)(current + 1) / selected.Count;
-                }
-            })
-        {
-            ProgressWeight = 1d
-        };
-        var combo = new Loading.LoaderCombo<object>(
-            Lang.Text("Setup.Java.Task.Download"), [task]);
-        Loading.LoaderTaskbarAdd(combo);
+                    lock (installed) installed.Add(home);
+                    loader.Progress = 1d;
+                })
+            {
+                ProgressWeight = 1d
+            };
+            var combo = new Loading.LoaderCombo<object>(title, [task])
+            {
+                RemainingFiles = 1
+            };
+            combos.Add(combo);
+            Loading.LoaderTaskbarAdd(combo);
+        }
+
         BtnAdd.IsEnabled = false;
         try
         {
-            await combo.WaitForExitAsync();
+            // Each selected JDK is its own top-level taskbar loader, so they download
+            // in parallel instead of one LoaderCombo running its children sequentially.
+            await Task.WhenAll(combos.Select(combo => combo.WaitForExitAsync()));
+            foreach (var combo in combos)
+                combo.RemainingFiles = 0;
+
             foreach (var home in installed)
-                await AddAndReportAsync(JavaExecutableLayout.GetJavaExePath(home));
+            {
+                var javaExe = JavaExecutableLayout.GetJavaExePath(home);
+                if (provider.CreateEntry(javaExe) is { } entry)
+                {
+                    // Android cannot execute the downloaded java binary as a child
+                    // process, so its provider supplies the parsed entry directly.
+                    JavaRuntime.Javas.AddOrUpdate(entry);
+                    HintService.Show(Hints.Success(Lang.Text("Setup.Java.Added")));
+                }
+                else
+                {
+                    await AddAndReportAsync(javaExe);
+                }
+            }
             _loader.Start(true, true);
         }
         catch (Exception ex) when (ex is OperationCanceledException or ThreadInterruptedException)
@@ -382,6 +402,8 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
         }
         finally
         {
+            foreach (var combo in combos)
+                combo.RemainingFiles = 0;
             BtnAdd.IsEnabled = true;
         }
     }
