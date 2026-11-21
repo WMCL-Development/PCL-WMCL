@@ -1,33 +1,51 @@
 # Android 原生库来源与替换清单
 
-本仓库不再把第三方预编译的图形/运行时 `.so` 当作源码提交。  
+本仓库不再把第三方预编译的图形/音频/运行时 `.so` 当作源码提交。  
 `PCL.Launcher.Android/NativeLibs/` 是 **生成目录**（已 gitignore），APK 构建前由脚本生成。
 
-## 当前使用的库
+## 当前状态
 
-| 文件 | 当前来源 | 目标来源 | 许可证 |
-|---|---|---|---|
-| `libawt_xawt.so` | Pojav/FCL/Amethyst 的 `xawt_fake.c` 预编译 | **本仓库自研 `Graphics/Native/xawt_stub.c`** | Apache-2.0 |
-| `libwmcl_glfw.so` | 本仓库 `Graphics/Native/wmcl_glfw.c` | 同左，脚本构建 | 本仓库 |
-| `liblwjgl.so` / `liblwjgl_opengl.so` / `liblwjgl_stb.so` / `liblwjgl_tinyfd.so` | FCL 的 `lwjgl-3.3.3-natives-release.aar` | fork `FCL-Team/lwjgl3-fcl` 自建 | BSD-3-Clause |
-| `libopenal.so` | FCL/OpenAL 预编译 | fork `FCL-Team/OpenAL` 自建 | LGPL-2.1 |
-| `libGL.so` | MobileGlues/GL4ES 系预编译 | fork `FCL-Team/MobileGlues-Build` 自建 | LGPL-2.1 |
-| `libc++_shared.so` | NDK 运行时 | 构建时从 NDK 复制，不提交 | LLVM Apache-2.0 with LLVM exception |
-| `libeasytier*.so` | `wenxiangL521/EasyTier` Release | 自有 fork Release，脚本下载 | 随 EasyTier |
+| 文件 | 当前来源 | 状态 |
+|---|---|---|
+| `libawt_xawt.so` | 本仓库 `Graphics/Native/xawt_stub.c` | 自研构建 |
+| `libwmcl_glfw.so` | 本仓库 `Graphics/Native/wmcl_glfw.c` | 自研构建 |
+| `liblwjgl*.so` / `libfreetype.so` | `WMCL-Development/lwjgl3` 的 3.3.3 分支 | 自建 fork |
+| `libopenal.so` | `WMCL-Development/OpenAL` | 自建 fork |
+| `libGL.so` | `WMCL-Development/MobileGlues-Build` | 自建 fork |
+| `libc++_shared.so` | Android NDK 运行时 | 构建时复制 |
+| `libeasytier*.so` | 自有 EasyTier fork Release | 自有产物 |
 
-## 计划 fork 的仓库
+## 已创建的 fork
 
 ```text
-WMCL-Development/lwjgl3-fcl       <- FCL-Team/lwjgl3-fcl
-WMCL-Development/OpenAL           <- FCL-Team/OpenAL
-WMCL-Development/MobileGlues      <- FCL-Team/MobileGlues
-WMCL-Development/MobileGlues-Build <- FCL-Team/MobileGlues-Build
-WMCL-Development/NG-GL4ES         <- FCL-Team/NG-GL4ES（可选兜底）
-WMCL-Development/angle-gles       <- FCL-Team/angle-gles（可选）
+WMCL-Development/lwjgl3              <- FCL-Team/lwjgl3（LWJGL3 native）
+WMCL-Development/lwjgl3-amethyst     <- AngelAuraMC/lwjgl3
+WMCL-Development/lwjgl3-fcl          <- FCL-Team/lwjgl3-fcl（Java 侧）
+WMCL-Development/OpenAL              <- FCL-Team/OpenAL
+WMCL-Development/MobileGlues         <- FCL-Team/MobileGlues
+WMCL-Development/MobileGlues-Build   <- FCL-Team/MobileGlues-Build
+WMCL-Development/PojavLauncher       <- PojavLauncherTeam/PojavLauncher（参考）
 ```
+
+`WMCL-Development/LWJGL-Pojav` 是错误上游，已废弃，不再使用。
 
 xawt 不需要 fork：源码已经在本仓库，直接 NDK 编译。  
 `WMCL-GLFW`、`WMCL-Android-JDK`、EasyTier 已经是我们自己的。
+
+## LWJGL 版本矩阵
+
+| Minecraft | LWJGL |
+|---|---|
+| ≤ 1.12.2 | LWJGL 2.9.4 / lwjglx |
+| 1.13.2 | 3.1.6 |
+| 1.14–1.18.2 | 3.2.x |
+| 1.19–1.20.1 | 3.3.1 |
+| 1.20.4 | 3.3.2 |
+| 1.20.5–1.21.11 | 3.3.3 |
+| 26.2 | 3.4.1 |
+| 26.3 | 3.4.3 |
+
+当前只接入了 3.3.3，后续需要按版本准备 `lwjgl/<version>/` 目录。
 
 ## xawt
 
@@ -40,16 +58,22 @@ PCL.Launcher.Android/Graphics/Native/xawt_stub.c
 构建：
 
 ```bash
-# 标准 NDK
 bash scripts/build-xawt-android.sh
-
-# 本机 NDK 的 x86_64 clang 需要 qemu 时，可使用现有 native wrapper
-bash scripts/build-xawt-android.sh --cc /root/ndk-wrap/cc-native
 ```
 
-## 删除顺序
+## OpenAL
 
-1. 先接入 `build-xawt-android.sh`，删掉预编译 xawt
-2. fork LWJGL/OpenAL/MobileGlues，产出我们自己的 Release
-3. 用 `scripts/fetch-android-natives.sh` 统一下载到 `NativeLibs/`
-4. CI 只依赖我们的 fork release，不依赖 FCL AAR
+源码来自 `WMCL-Development/OpenAL`，构建：
+
+```bash
+bash scripts/build-openal-android.sh \
+  --source /path/to/OpenAL \
+  --out PCL.Launcher.Android/NativeLibs/arm64-v8a
+```
+
+## 后续
+
+1. 用 3.3.3 跑通 1.21.1 主菜单
+2. 为 3.3.1 / 3.3.2 / 3.3.6 / 3.4.1 / 3.4.3 补版本目录
+3. 用 `scripts/fetch-android-natives.sh` 统一生成 `NativeLibs`
+4. CI 只依赖 `WMCL-Development/*` 的 Release
