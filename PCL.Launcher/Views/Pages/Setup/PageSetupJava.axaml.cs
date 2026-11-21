@@ -20,6 +20,7 @@ namespace PCL.Views.Pages.Setup;
 public partial class PageSetupJava : MyPageRight, IRefreshable
 {
     private readonly Loading.LoaderTask<bool, List<JavaEntry>> _loader;
+    private readonly ContextMenu _addMenu;
     private bool _loaded;
     private bool _scanning;
 
@@ -30,27 +31,14 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
         PanScroll = PanBack;
 
         _loader = new Loading.LoaderTask<bool, List<JavaEntry>>("JavaPageLoader", LoadJavaList);
-        // 新增拆成「下载」与「导入」两项，点开同一个菜单选择。
-        MenuDownload = new MyMenuItem
-        {
-            SvgIcon = "lucide/download",
-            Header = Lang.Text("Setup.Java.Add.Download")
-        };
-        MenuDownload.Click += async (_, _) => await DownloadJavaAsync();
-        MenuImport = new MyMenuItem
-        {
-            SvgIcon = "lucide/package-plus",
-            Header = Lang.Text("Setup.Java.Add.Import")
-        };
-        MenuImport.Click += async (_, _) => await ImportJavaAsync();
-        BtnAdd.Click += (_, _) =>
-        {
-            var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
-            flyout.Items.Add(MenuDownload);
-            flyout.Items.Add(MenuImport);
-            flyout.ShowAt(BtnAdd);
-        };
 
+        // Reuse the launcher's existing ContextMenu component (avatar, skin and server
+        // card menus all use it). It owns its MyMenuItem children for the page lifetime,
+        // so opening the menu repeatedly is safe, unlike a MenuFlyout of shared items.
+        _addMenu = BuildAddMenu();
+        BtnAdd.ContextMenu = _addMenu;
+        BtnAdd.Click += (_, _) => _addMenu.Open(BtnAdd);
+        ContextMenuHelper.Attach(BtnAdd, () => _addMenu);
         Loaded += (_, _) =>
         {
             if (_loaded) return;
@@ -65,9 +53,25 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
         };
     }
 
-    private MyMenuItem MenuDownload { get; }
-
-    private MyMenuItem MenuImport { get; }
+    private ContextMenu BuildAddMenu()
+    {
+        var download = new MyMenuItem
+        {
+            SvgIcon = "lucide/download",
+            Header = Lang.Text("Setup.Java.Add.Download")
+        };
+        download.Click += async (_, _) => await DownloadJavaAsync();
+        var import = new MyMenuItem
+        {
+            SvgIcon = "lucide/package-plus",
+            Header = Lang.Text("Setup.Java.Add.Import")
+        };
+        import.Click += async (_, _) => await ImportJavaAsync();
+        return new ContextMenu
+        {
+            ItemsSource = new List<MyMenuItem> { download, import }
+        };
+    }
 
     public PageSetupJavaViewModel ViewModel { get; }
 
