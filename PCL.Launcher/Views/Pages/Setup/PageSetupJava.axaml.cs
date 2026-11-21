@@ -345,7 +345,10 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
                             (stage, value) =>
                             {
                                 _ = stage;
-                                if (loader.IsAborted) return;
+                                // IsAborted compares Task.CurrentId and is only valid on
+                                // the loader's own worker thread; progress arrives from
+                                // async download continuations, where it would always be
+                                // true and every update would be ignored.
                                 loader.Progress = Math.Clamp(value, 0d, 1d);
                             },
                             loader.AbortedToken)
