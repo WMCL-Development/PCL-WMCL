@@ -28,7 +28,7 @@ internal sealed class AndroidJavaRuntimeProvider : IJavaRuntimeProvider
         var installer = new JavaRuntimeInstaller(root, _client);
         var installed = await installer.EnsureInstalledAsync(
             package,
-            new Progress<JavaInstallProgress>(value => progress(
+            new InlineProgress<JavaInstallProgress>(value => progress(
                 value.Stage.ToString(),
                 package.ArchiveSize == 0 ? 0 : Math.Clamp((double)value.Bytes / package.ArchiveSize, 0, 1))),
             token,
@@ -84,4 +84,9 @@ internal sealed class AndroidJavaRuntimeProvider : IJavaRuntimeProvider
             await JavaRuntimeTar.ExtractAsync(archivePath, home, token);
             return home;
         }, token);
+
+    private sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
+    {
+        public void Report(T value) => report(value);
+    }
 }

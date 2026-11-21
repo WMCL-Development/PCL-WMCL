@@ -124,118 +124,39 @@ internal sealed class JavaRuntimeInstaller
         IProgress<JavaInstallProgress>? progress, CancellationToken cancellationToken,
         IReadOnlyList<Uri>? sources)
     {
-        var uris = sources is { Count: > 0 } ? sources : [package.ArchiveUri];
-        Exception? lastError = null;
-        for (var index = 0; index < uris.Count; index++)
+        var uris = (sources is { Count: > 0 } ? sources : [package.ArchiveUri])
+            .Select(uri => uri.AbsoluteUri)
+            .ToList();
+        var download = new PCL.Network.DownloadFile(
+            uris,
+            archive,
+            new FileChecker(actualSize: package.ArchiveSize, hash: package.Sha256),
+            preferSlowFallback: true);
+
+        progress?.Report(new(JavaInstallStage.Downloading));
+        var downloadTask = PCL.Network.FileDownloader.DownloadAsync(
+            download.Urls,
+            archive,
+            cancellationToken: cancellationToken,
+            trackedFile: download);
+
+        var lastBytes = -1L;
+        while (!downloadTask.IsCompleted)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            try
-            {
-                await DownloadOneAsync(uris[index], package, archive, progress, cancellationToken)
-                    .ConfigureAwait(false);
-                return;
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception exception)
-            {
-                lastError = exception;
-                TryDelete(archive);
-                if (index + 1 < uris.Count)
-                {
-                    progress?.Report(new(JavaInstallStage.Downloading, 0));
-                }
-            }
+            await Task.WhenAny(downloadTask, Task.Delay(250, cancellationToken)).ConfigureAwait(false);
+            if (downloadTask.IsCompleted) break;
+
+            // FileDownloader feeds the shared speed counter used by the task-manager page.
+            var bytes = download.DownloadedBytes;
+            if (bytes == lastBytes) continue;
+            lastBytes = bytes;
+            progress?.Report(new(JavaInstallStage.Downloading, bytes));
         }
 
-        throw new IOException($"JDK 下载失败，已尝试 {uris.Count} 个下载源。", lastError);
-    }
-
-    private static readonly TimeSpan SlowSourceGrace = TimeSpan.FromSeconds(15);
-    private static readonly TimeSpan ReadStallTimeout = TimeSpan.FromSeconds(20);
-    private const long SlowSourceMinBytes = 1_000_000;
-
-    private async Task DownloadOneAsync(Uri uri, JavaRuntimePackage package, string archive,
-        IProgress<JavaInstallProgress>? progress, CancellationToken cancellationToken)
-    {
-        using var downloadTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        downloadTimeout.CancelAfter(TimeSpan.FromMinutes(15));
-        var token = downloadTimeout.Token;
-        var started = System.Diagnostics.Stopwatch.StartNew();
-
-        using var requestCts = CancellationTokenSource.CreateLinkedTokenSource(token);
-        requestCts.CancelAfter(TimeSpan.FromSeconds(30));
-        HttpResponseMessage response;
-        try
-        {
-            response = await _client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, requestCts.Token)
-                .ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && !token.IsCancellationRequested)
-        {
-            throw new TimeoutException($"连接下载源超时：{uri}");
-        }
-
-        using (response)
-        {
-            response.EnsureSuccessStatusCode();
-            if (response.Content.Headers.ContentLength is { } length && length != package.ArchiveSize)
-                throw new InvalidDataException("服务器返回的 JDK 安装包大小与发布清单不符。");
-
-            progress?.Report(new(JavaInstallStage.Downloading));
-            await using var input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
-            await using var output = new FileStream(archive, FileMode.Create, FileAccess.Write, FileShare.None,
-                bufferSize: DownloadBufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            var buffer = ArrayPool<byte>.Shared.Rent(DownloadBufferSize);
-            try
-            {
-                long total = 0, lastReport = 0;
-                while (true)
-                {
-                    int count;
-                    using (var readCts = CancellationTokenSource.CreateLinkedTokenSource(token))
-                    {
-                        readCts.CancelAfter(ReadStallTimeout);
-                        try
-                        {
-                            count = await input.ReadAsync(buffer.AsMemory(0, DownloadBufferSize), readCts.Token)
-                                .ConfigureAwait(false);
-                        }
-                        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && !token.IsCancellationRequested)
-                        {
-                            throw new SlowDownloadSourceException($"下载源卡住：{uri}");
-                        }
-                    }
-
-                    if (count == 0) break;
-                    total += count;
-                    if (total > package.ArchiveSize)
-                        throw new InvalidDataException("JDK 安装包超过发布清单指定的大小。");
-                    if (started.Elapsed > SlowSourceGrace && total < SlowSourceMinBytes)
-                        throw new SlowDownloadSourceException($"下载源过慢：{uri}");
-                    await output.WriteAsync(buffer.AsMemory(0, count), token).ConfigureAwait(false);
-                    hash.AppendData(buffer, 0, count);
-                    if (total - lastReport >= ProgressInterval || total == package.ArchiveSize)
-                    {
-                        lastReport = total;
-                        progress?.Report(new(JavaInstallStage.Downloading, total));
-                    }
-                }
-
-                progress?.Report(new(JavaInstallStage.Verifying));
-                if (total != package.ArchiveSize ||
-                    !Convert.ToHexString(hash.GetHashAndReset())
-                        .Equals(package.Sha256, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("JDK 安装包的大小或 SHA-256 校验失败。");
-            }
-            finally
-            {
-                ArrayPool<byte>.Shared.Return(buffer);
-            }
-        }
+        await downloadTask.ConfigureAwait(false);
+        progress?.Report(new(JavaInstallStage.Verifying));
+        if (download.Check?.Check(archive) is { } checkError)
+            throw new InvalidDataException($"JDK 安装包的大小或 SHA-256 校验失败：{checkError}");
     }
 
     // 先改名为 .retired-*，再把完整 payload 改名到目标位置；重命名在同一文件系统内是原子的。
