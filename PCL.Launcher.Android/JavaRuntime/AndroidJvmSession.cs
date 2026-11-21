@@ -1,5 +1,6 @@
 using Android.Content;
 using Android.OS;
+using Android.Views;
 using PCL.Core.IO.Net;
 using OperationCanceledException = System.OperationCanceledException;
 
@@ -13,6 +14,10 @@ internal static class AndroidJvmSession
     internal const int TouchMessage = 3;
     internal const int FrameMessage = 4;
     internal const int ResizeMessage = 5;
+    internal const int MoveMessage = 6;
+    internal const int ScrollMessage = 7;
+    internal const int PointerMessage = 8;
+    internal const int SurfaceMessage = 9;
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(5);
     private static readonly SemaphoreSlim LaunchGate = new(1, 1);
 
@@ -105,10 +110,51 @@ internal static class AndroidJvmSession
                 try { Send(messenger, ResizeMessage, resize); }
                 catch (RemoteException) { /* Process death is observed through the connection. */ }
             }
+            void SendMove(int x, int y)
+            {
+                using var move = new Bundle();
+                move.PutString("id", session);
+                move.PutInt("x", x);
+                move.PutInt("y", y);
+                try { Send(messenger, MoveMessage, move); }
+                catch (RemoteException) { /* Process death is observed through the connection. */ }
+            }
+            void SendScroll(int dx, int dy)
+            {
+                using var scroll = new Bundle();
+                scroll.PutString("id", session);
+                scroll.PutInt("dx", dx);
+                scroll.PutInt("dy", dy);
+                try { Send(messenger, ScrollMessage, scroll); }
+                catch (RemoteException) { /* Process death is observed through the connection. */ }
+            }
+            void SendPointer(int x, int y, int dx, int dy)
+            {
+                using var pointer = new Bundle();
+                pointer.PutString("id", session);
+                pointer.PutInt("x", x);
+                pointer.PutInt("y", y);
+                pointer.PutInt("dx", dx);
+                pointer.PutInt("dy", dy);
+                try { Send(messenger, PointerMessage, pointer); }
+                catch (RemoteException) { /* Process death is observed through the connection. */ }
+            }
+            void SendSurface(Surface? surface)
+            {
+                using var replacement = new Bundle();
+                replacement.PutString("id", session);
+                replacement.PutParcelable("surface", surface);
+                try { Send(messenger, SurfaceMessage, replacement); }
+                catch (RemoteException) { /* Process death is observed through the connection. */ }
+            }
             if (window is not null)
             {
                 window.Touched += SendTouch;
+                window.Moved += SendMove;
+                window.Scrolled += SendScroll;
+                window.PointerMoved += SendPointer;
                 window.Resized += SendResize;
+                window.SurfaceReplaced += SendSurface;
             }
             try
             {
@@ -137,7 +183,11 @@ internal static class AndroidJvmSession
                 if (window is not null)
                 {
                     window.Touched -= SendTouch;
+                    window.Moved -= SendMove;
+                    window.Scrolled -= SendScroll;
+                    window.PointerMoved -= SendPointer;
                     window.Resized -= SendResize;
+                    window.SurfaceReplaced -= SendSurface;
                 }
             }
 

@@ -17,8 +17,12 @@ internal sealed unsafe class AndroidLwjglSurface : IDisposable
     private const string TranslatorName = "libGL.so";
     private static AndroidLwjglSurface? _current;
 
-    private readonly Surface _window;
+    private Surface? _window;
     private readonly Action<int, int> _frame;
+    private readonly object _surfaceLock = new();
+    private Surface? _pendingSurface;
+    private bool _hasPendingSurface;
+    private nint _config;
     private nint _shim;
     private nint _gles;
     private nint _translator;
@@ -42,6 +46,59 @@ internal sealed unsafe class AndroidLwjglSurface : IDisposable
     }
 
     public int LastFrame => Volatile.Read(ref _lastFrame);
+
+    public void ReplaceSurface(Surface? next)
+    {
+        lock (_surfaceLock)
+        {
+            _pendingSurface = next;
+            _hasPendingSurface = true;
+        }
+    }
+
+    /// <summary>Called on the HotSpot render thread; swaps the EGL window surface only.</summary>
+    private bool ApplyPendingSurface()
+    {
+        Surface? next;
+        lock (_surfaceLock)
+        {
+            if (!_hasPendingSurface) return true;
+            _hasPendingSurface = false;
+            next = _pendingSurface;
+            _pendingSurface = null;
+        }
+
+        if (_egl is null)
+            return next is not null;
+
+        if (_isCurrent)
+        {
+            _egl.MakeCurrent(_display, 0, 0, 0);
+            _isCurrent = false;
+        }
+        if (_surface != 0)
+        {
+            _egl.DestroySurface(_display, _surface);
+            _surface = 0;
+        }
+        if (_nativeWindow != 0)
+        {
+            ANativeWindowRelease(_nativeWindow);
+            _nativeWindow = 0;
+        }
+
+        if (next is null || !next.IsValid)
+            return false;
+
+        _window = next;
+        _nativeWindow = ANativeWindowFromSurface(JNIEnv.Handle, next.Handle);
+        if (_nativeWindow == 0) return false;
+        _surface = _egl.CreateWindowSurface(_display, _config, _nativeWindow, [TranslatorEgl.None]);
+        if (_surface == 0) return false;
+        _isCurrent = _egl.MakeCurrent(_display, _surface, _surface, _context);
+        Log.Info(LogTag, $"EGL surface replaced; current={_isCurrent}");
+        return _isCurrent;
+    }
 
     /// <summary>Creates the GLES context, then hands it to the GLFW shim. Runs on the Java thread.</summary>
     public void Attach()
@@ -76,6 +133,7 @@ internal sealed unsafe class AndroidLwjglSurface : IDisposable
                 TranslatorEgl.None
             ]);
             if (config == 0) throw new InvalidOperationException("Translator eglChooseConfig failed.");
+            _config = config;
             _context = egl.CreateContext(_display, config,
                 [TranslatorEgl.ContextClientVersion, 3, TranslatorEgl.None]);
             if (_context == 0) throw new InvalidOperationException("Translator eglCreateContext failed.");
@@ -150,10 +208,39 @@ internal sealed unsafe class AndroidLwjglSurface : IDisposable
 
     public void Touch(int x, int y, bool pressed)
     {
-        if (!_attached || _shim == 0) return;
+        if (!_attached || _shim == 0)
+        {
+            global::Android.Util.Log.Warn("WMCL.INPUT", $"surface touch ignored attached={_attached} shim={_shim != 0}");
+            return;
+        }
         var post = (delegate* unmanaged<double, double, int, int>)NativeLibrary.GetExport(_shim, "wmcl_glfw_post_touch");
+        var queued = post(x, y, pressed ? 1 : 0);
+        global::Android.Util.Log.Info("WMCL.INPUT", $"surface touch {x},{y} press={pressed} queued={queued}");
         // The counter tracks taps, not GLFW press/release events.
-        if (post(x, y, pressed ? 1 : 0) != 0 && pressed) Interlocked.Increment(ref _touches);
+        if (queued != 0 && pressed) Interlocked.Increment(ref _touches);
+    }
+
+    public void Move(int x, int y)
+    {
+        if (!_attached || _shim == 0) return;
+        var post = (delegate* unmanaged<double, double, int>)NativeLibrary.GetExport(_shim, "wmcl_glfw_post_cursor");
+        post(x, y);
+    }
+
+    public void Scroll(double x, double y)
+    {
+        if (!_attached || _shim == 0) return;
+        var post = (delegate* unmanaged<double, double, int>)NativeLibrary.GetExport(_shim, "wmcl_glfw_post_scroll");
+        // Input is in view pixels; GLFW scroll units are wheel notches.
+        post(x / 120.0, y / 120.0);
+    }
+
+    public void Pointer(double x, double y, double dx, double dy)
+    {
+        if (!_attached || _shim == 0) return;
+        var post = (delegate* unmanaged<double, double, double, double, int>)
+            NativeLibrary.GetExport(_shim, "wmcl_glfw_post_pointer");
+        post(x, y, dx, dy);
     }
 
     public void Resize(int width, int height)
@@ -174,6 +261,7 @@ internal sealed unsafe class AndroidLwjglSurface : IDisposable
     {
         var current = Volatile.Read(ref _current);
         if (current is null) return 0;
+        if (!current.ApplyPendingSurface()) return 0;
         if (attach == 0)
         {
             if (!current._isCurrent) return 1;
@@ -195,7 +283,7 @@ internal sealed unsafe class AndroidLwjglSurface : IDisposable
     private static int SwapBuffers()
     {
         var current = Volatile.Read(ref _current);
-        if (current is null || !current._isCurrent) return 0;
+        if (current is null || !current.ApplyPendingSurface() || !current._isCurrent) return 0;
         var ok = current._egl is { } egl
             ? egl.SwapBuffers(current._display, current._surface)
             : EGL14.EglSwapBuffers(current._legacy.Display!, current._legacy.Surface!);

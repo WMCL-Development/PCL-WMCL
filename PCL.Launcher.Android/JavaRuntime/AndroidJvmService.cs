@@ -196,7 +196,23 @@ public sealed class AndroidJvmService : Service
                     else Process.KillProcess(Process.MyPid());
                 }
                 else if (message.What == AndroidJvmSession.TouchMessage)
-                    owner._graphics?.Touch(data.GetInt("x"), data.GetInt("y"), data.GetInt("press") != 0);
+                {
+                    var x = data.GetInt("x");
+                    var y = data.GetInt("y");
+                    var press = data.GetInt("press") != 0;
+                    global::Android.Util.Log.Info("WMCL.INPUT",
+                        $"service touch {x},{y} press={press} graphics={(owner._graphics is not null)}");
+                    owner._graphics?.Touch(x, y, press);
+                }
+                else if (message.What == AndroidJvmSession.MoveMessage)
+                    owner._graphics?.Move(data.GetInt("x"), data.GetInt("y"));
+                else if (message.What == AndroidJvmSession.ScrollMessage)
+                    owner._graphics?.Scroll(data.GetInt("dx"), data.GetInt("dy"));
+                else if (message.What == AndroidJvmSession.PointerMessage)
+                    owner._graphics?.Pointer(data.GetInt("x"), data.GetInt("y"),
+                        data.GetInt("dx"), data.GetInt("dy"));
+                else if (message.What == AndroidJvmSession.SurfaceMessage)
+                    owner._graphics?.ReplaceSurface(data.GetParcelable("surface") as Surface);
                 else if (message.What == AndroidJvmSession.ResizeMessage)
                     owner._graphics?.Resize(data.GetInt("width"), data.GetInt("height"));
             }

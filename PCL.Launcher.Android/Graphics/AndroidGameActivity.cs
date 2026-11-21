@@ -44,7 +44,7 @@ public sealed class AndroidGameActivity : Activity
         Window?.AddFlags(WindowManagerFlags.Fullscreen | WindowManagerFlags.KeepScreenOn);
         var root = new FrameLayout(this);
         root.SetBackgroundColor(Color.Black);
-        _view = new GameSurfaceView(this, OnTouch);
+        _view = new GameSurfaceView(this, OnTouch, OnMove, OnScroll);
         _callback = new SurfaceCallback(this);
         _view.Holder?.AddCallback(_callback);
         root.AddView(_view, new FrameLayout.LayoutParams(
@@ -66,19 +66,65 @@ public sealed class AndroidGameActivity : Activity
         };
         root.AddView(_status, statusParams);
         SetContentView(root);
+        EnterImmersiveMode();
     }
 
     protected override void OnResume()
     {
         base.OnResume();
         _resumed = true;
+        EnterImmersiveMode();
         TryStart();
+    }
+
+    public override void OnWindowFocusChanged(bool hasFocus)
+    {
+        base.OnWindowFocusChanged(hasFocus);
+        if (hasFocus) EnterImmersiveMode();
+    }
+
+    private void EnterImmersiveMode()
+    {
+        var window = Window;
+        if (window is null || window.DecorView is null) return;
+        try
+        {
+            if (Build.VERSION.SdkInt >= BuildVersionCodes.R)
+            {
+                window.SetDecorFitsSystemWindows(false);
+                var controller = window.InsetsController;
+                if (controller is not null)
+                {
+                    controller.Hide(WindowInsets.Type.SystemBars());
+                    controller.SystemBarsBehavior =
+                        (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
+                }
+            }
+            else
+            {
+                window.DecorView.SystemUiVisibility = (StatusBarVisibility)(
+                    SystemUiFlags.LayoutStable |
+                    SystemUiFlags.LayoutHideNavigation |
+                    SystemUiFlags.LayoutFullscreen |
+                    SystemUiFlags.HideNavigation |
+                    SystemUiFlags.Fullscreen |
+                    SystemUiFlags.ImmersiveSticky);
+            }
+            if (Build.VERSION.SdkInt >= BuildVersionCodes.P && window.Attributes is { } attributes)
+                attributes.LayoutInDisplayCutoutMode = LayoutInDisplayCutoutMode.ShortEdges;
+        }
+        catch (Java.Lang.NullPointerException)
+        {
+            // The DecorView can still be null immediately after SetContentView on some
+            // vendor ROMs; OnWindowFocusChanged will retry once the window is attached.
+        }
     }
 
     protected override void OnPause()
     {
+        // Transient focus loss (notification shade, floating overlay, split screen)
+        // must not kill the JVM. The game stays alive and resumes with the activity.
         _resumed = false;
-        _run?.Cancel();
         base.OnPause();
     }
 
@@ -172,7 +218,14 @@ public sealed class AndroidGameActivity : Activity
 
     private sealed class SurfaceCallback(AndroidGameActivity activity) : Java.Lang.Object, ISurfaceHolderCallback
     {
-        public void SurfaceCreated(ISurfaceHolder holder) { }
+        public void SurfaceCreated(ISurfaceHolder holder)
+        {
+            activity._surfaceReady = holder.Surface?.IsValid == true;
+            if (activity._window is not null)
+                activity._window.ReplaceSurface(holder.Surface);
+            else
+                activity.TryStart();
+        }
 
         public void SurfaceChanged(ISurfaceHolder holder, Format format, int width, int height)
         {
@@ -188,34 +241,126 @@ public sealed class AndroidGameActivity : Activity
         public void SurfaceDestroyed(ISurfaceHolder holder)
         {
             activity._surfaceReady = false;
-            activity._run?.Cancel();
+            activity._window?.ReplaceSurface(null);
         }
+    }
+
+    private const double DragSensitivity = 0.8;
+    private int _dragX, _dragY;
+    private int _downX, _downY;
+    private bool _dragging;
+
+    private (int X, int Y) MapTouch(int x, int y)
+    {
+        if (_view is not { Width: > 0, Height: > 0 } view) return (x, y);
+        var sx = _surfaceWidth > 0 ? (int)((long)x * _surfaceWidth / view.Width) : x;
+        var sy = _surfaceHeight > 0 ? (int)((long)y * _surfaceHeight / view.Height) : y;
+        return (sx, sy);
     }
 
     private void OnTouch(int x, int y, bool pressed)
     {
-        if (_view is not { Width: > 0, Height: > 0 } view) return;
-
-        // The SurfaceView may be composited at a different buffer size than the view,
-        // especially on devices that use display resolution scaling.  GLFW and
-        // Minecraft use the surface size, while MotionEvent is in view pixels.
-        var sx = _surfaceWidth > 0 ? (int)((long)x * _surfaceWidth / view.Width) : x;
-        var sy = _surfaceHeight > 0 ? (int)((long)y * _surfaceHeight / view.Height) : y;
+        var (sx, sy) = MapTouch(x, y);
+        if (pressed)
+        {
+            _downX = _dragX = sx;
+            _downY = _dragY = sy;
+            _dragging = false;
+        }
+        else
+        {
+            _dragging = false;
+        }
         global::Android.Util.Log.Info("WMCL.TOUCH",
-            $"raw={x},{y} view={view.Width}x{view.Height} surface={_surfaceWidth}x{_surfaceHeight} mapped={sx},{sy} pressed={pressed}");
+            $"raw={x},{y} mapped={sx},{sy} pressed={pressed} focus={HasWindowFocus}");
         _window?.PushTouch(sx, sy, pressed);
     }
 
-    private sealed class GameSurfaceView(Context context, Action<int, int, bool> touch) : SurfaceView(context)
+    private void OnMove(int x, int y)
     {
+        var (sx, sy) = MapTouch(x, y);
+        if (!_dragging)
+        {
+            // A tap must not generate any cursor event.
+            if (Math.Abs(sx - _downX) + Math.Abs(sy - _downY) < 12) return;
+            _dragging = true;
+            _dragX = _downX;
+            _dragY = _downY;
+        }
+
+        var dx = (sx - _dragX) * DragSensitivity;
+        var dy = (sy - _dragY) * DragSensitivity;
+        _dragX = sx;
+        _dragY = sy;
+        _window?.PushPointer(sx, sy, (int)dx, (int)dy);
+    }
+
+    private void OnScroll(int dx, int dy)
+    {
+    }
+
+    private sealed class GameSurfaceView(
+        Context context,
+        Action<int, int, bool> touch,
+        Action<int, int> move,
+        Action<int, int> scroll) : SurfaceView(context)
+    {
+        private float _lastX, _lastY;
+        private bool _multi;
+
         public override bool OnTouchEvent(MotionEvent? e)
         {
             if (Width <= 0 || Height <= 0 || e is null) return true;
             var action = e.ActionMasked;
-            if (action is MotionEventActions.Down or MotionEventActions.Move or MotionEventActions.Up)
-                touch((int)e.GetX(), (int)e.GetY(), action is MotionEventActions.Down or MotionEventActions.Move);
-            if (action == MotionEventActions.Up) PerformClick();
+            switch (action)
+            {
+                case MotionEventActions.Down:
+                    _multi = false;
+                    _lastX = e.GetX();
+                    _lastY = e.GetY();
+                    touch((int)e.GetX(), (int)e.GetY(), true);
+                    break;
+                case MotionEventActions.PointerDown:
+                    _multi = e.PointerCount >= 2;
+                    _lastX = Average(e, true);
+                    _lastY = Average(e, false);
+                    break;
+                case MotionEventActions.Move:
+                    if (_multi || e.PointerCount >= 2)
+                    {
+                        var y = Average(e, false);
+                        var dy = (int)(y - _lastY);
+                        _lastY = y;
+                        if (dy != 0) scroll(0, dy);
+                    }
+                    else
+                    {
+                        move((int)e.GetX(), (int)e.GetY());
+                    }
+                    break;
+                case MotionEventActions.PointerUp:
+                    _multi = e.PointerCount > 2;
+                    _lastX = Average(e, true);
+                    _lastY = Average(e, false);
+                    break;
+                case MotionEventActions.Up:
+                    touch((int)e.GetX(), (int)e.GetY(), false);
+                    _multi = false;
+                    PerformClick();
+                    break;
+                case MotionEventActions.Cancel:
+                    _multi = false;
+                    break;
+            }
             return true;
+        }
+
+        private static float Average(MotionEvent e, bool x)
+        {
+            var sum = 0f;
+            for (var i = 0; i < e.PointerCount; i++)
+                sum += x ? e.GetX(i) : e.GetY(i);
+            return e.PointerCount == 0 ? 0 : sum / e.PointerCount;
         }
 
         public override bool PerformClick()
