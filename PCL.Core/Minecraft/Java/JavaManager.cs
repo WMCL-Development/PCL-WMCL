@@ -31,10 +31,26 @@ public class JavaManager(
     public bool AddOrUpdate(JavaEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        var exePath = _NormalizePath(entry.Installation.JavaExePath);
+        var normalized = new JavaEntry
+        {
+            Installation = entry.Installation with
+            {
+                JavaFolder = _NormalizePath(entry.Installation.JavaFolder)
+            },
+            IsEnabled = entry.IsEnabled,
+            Source = entry.Source
+        };
+        var exePath = _NormalizePath(normalized.Installation.JavaExePath);
         lock (_javaEntries)
         {
-            _javaEntries[exePath] = entry;
+            // /data/data and /data/user/0 are the same path on Android; an older scan may
+            // already have registered the alias, so replace every equivalent key.
+            foreach (var key in _javaEntries.Keys
+                         .Where(key => string.Equals(_NormalizePath(key), exePath,
+                             StringComparison.OrdinalIgnoreCase))
+                         .ToList())
+                _javaEntries.Remove(key);
+            _javaEntries[exePath] = normalized;
         }
 
         SaveConfig();
@@ -98,7 +114,7 @@ public class JavaManager(
                     }
                     else
                     {
-                        _javaEntries.Add(item.Installation.JavaExePath, item);
+                        _javaEntries.Add(_NormalizePath(item.Installation.JavaExePath), item);
                     }
             }
         }
@@ -177,7 +193,7 @@ public class JavaManager(
         lock (_javaEntries)
         {
             foreach (var entry in scannedEntries)
-                _javaEntries[entry.Installation.JavaExePath] = entry;
+                _javaEntries[_NormalizePath(entry.Installation.JavaExePath)] = entry;
         }
     }
 
@@ -259,7 +275,12 @@ public class JavaManager(
 
     public List<JavaEntry> GetSortedJavaList()
     {
-        var ret = _javaEntries.Values.ToList();
+        var ret = _javaEntries.Values
+            .GroupBy(entry => _NormalizePath(entry.Installation.JavaExePath), StringComparer.OrdinalIgnoreCase)
+            .Select(group => group
+                .OrderByDescending(entry => entry.Installation.Brand == JavaBrandType.Unknown ? 0 : 1)
+                .First())
+            .ToList();
         ret.Sort((a, b) =>
         {
             var versionCmp = a.Installation.Version.CompareTo(b.Installation.Version);
@@ -285,7 +306,7 @@ public class JavaManager(
 
     public bool Exist(string javaExePath)
     {
-        return _javaEntries.ContainsKey(javaExePath);
+        return _javaEntries.ContainsKey(_NormalizePath(javaExePath));
     }
 
     /// <summary>获取，如果没有就加入记录</summary>
@@ -401,9 +422,18 @@ public class JavaManager(
     // ===== 路径工具 =====
     private static string _NormalizePath(string path)
     {
-        return Path
-            .GetFullPath(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
-            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var full = Path.GetFullPath(
+            path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        if (ApplicationRuntime.IsInitialized
+            && ApplicationRuntime.Current.Platform.Kind == PlatformKind.Android)
+        {
+            const string legacyPrefix = "/data/data/";
+            const string currentPrefix = "/data/user/0/";
+            if (full.StartsWith(legacyPrefix, StringComparison.Ordinal))
+                full = currentPrefix + full[legacyPrefix.Length..];
+        }
+
+        return full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
     }
 
     /// <summary>逐级解析路径中的目录软链，使 /usr/lib/jvm/jre-25-openjdk 这类目录软链与真实目录归一到同一个 JavaFolder。</summary>
