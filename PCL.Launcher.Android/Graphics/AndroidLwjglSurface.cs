@@ -242,6 +242,22 @@ internal sealed unsafe class AndroidLwjglSurface : IDisposable
         post(x, y, dx, dy);
     }
 
+    public void Key(int key, int scancode, int action, int mods)
+    {
+        if (!_attached || _shim == 0) return;
+        var post = (delegate* unmanaged<int, int, int, int, int>)
+            NativeLibrary.GetExport(_shim, "wmcl_glfw_post_key");
+        post(key, scancode, action, mods);
+    }
+
+    public void Char(int codepoint)
+    {
+        if (!_attached || _shim == 0) return;
+        var post = (delegate* unmanaged<uint, int>)
+            NativeLibrary.GetExport(_shim, "wmcl_glfw_post_char");
+        post((uint)codepoint);
+    }
+
     public void Resize(int width, int height)
     {
         if (!_attached || _shim == 0 || width < 1 || height < 1) return;

@@ -18,6 +18,8 @@ internal static class AndroidJvmSession
     internal const int ScrollMessage = 7;
     internal const int PointerMessage = 8;
     internal const int SurfaceMessage = 9;
+    internal const int KeyMessage = 10;
+    internal const int CharMessage = 11;
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(5);
     private static readonly SemaphoreSlim LaunchGate = new(1, 1);
 
@@ -147,6 +149,25 @@ internal static class AndroidJvmSession
                 try { Send(messenger, SurfaceMessage, replacement); }
                 catch (RemoteException) { /* Process death is observed through the connection. */ }
             }
+            void SendKey(int key, int scancode, int action, int mods)
+            {
+                using var keyEvent = new Bundle();
+                keyEvent.PutString("id", session);
+                keyEvent.PutInt("key", key);
+                keyEvent.PutInt("scancode", scancode);
+                keyEvent.PutInt("action", action);
+                keyEvent.PutInt("mods", mods);
+                try { Send(messenger, KeyMessage, keyEvent); }
+                catch (RemoteException) { /* Process death is observed through the connection. */ }
+            }
+            void SendChar(int codepoint)
+            {
+                using var charEvent = new Bundle();
+                charEvent.PutString("id", session);
+                charEvent.PutInt("codepoint", codepoint);
+                try { Send(messenger, CharMessage, charEvent); }
+                catch (RemoteException) { /* Process death is observed through the connection. */ }
+            }
             if (window is not null)
             {
                 window.Touched += SendTouch;
@@ -155,6 +176,8 @@ internal static class AndroidJvmSession
                 window.PointerMoved += SendPointer;
                 window.Resized += SendResize;
                 window.SurfaceReplaced += SendSurface;
+                window.KeyPressed += SendKey;
+                window.CharTyped += SendChar;
             }
             try
             {
@@ -188,6 +211,8 @@ internal static class AndroidJvmSession
                     window.PointerMoved -= SendPointer;
                     window.Resized -= SendResize;
                     window.SurfaceReplaced -= SendSurface;
+                    window.KeyPressed -= SendKey;
+                    window.CharTyped -= SendChar;
                 }
             }
 
