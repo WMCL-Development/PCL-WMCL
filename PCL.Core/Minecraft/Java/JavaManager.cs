@@ -27,6 +27,20 @@ public class JavaManager(
     private readonly SemaphoreSlim _scanLock = new(1, 1);
     private DateTime _lastScanTime = DateTime.MinValue;
 
+    /// <summary>Adds or replaces a platform-provided Java entry without parsing the binary.</summary>
+    public bool AddOrUpdate(JavaEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        var exePath = _NormalizePath(entry.Installation.JavaExePath);
+        lock (_javaEntries)
+        {
+            _javaEntries[exePath] = entry;
+        }
+
+        SaveConfig();
+        return true;
+    }
+
     public void SaveConfig()
     {
         try
@@ -169,12 +183,64 @@ public class JavaManager(
 
     private Result<JavaInstallation, Exception> _ParseInstallation(string javaExePath)
     {
-        return parser
-            .Parse(javaExePath)
-            .Map(installation => installation with
+        var parsed = parser.Parse(javaExePath);
+        if (parsed.IsFailure && _TryCreateAndroidInstallation(javaExePath) is { } android)
+            return Result<JavaInstallation, Exception>.Ok(android with
             {
-                JavaFolder = _ResolveDirectoryPath(installation.JavaFolder)
+                JavaFolder = _ResolveDirectoryPath(android.JavaFolder)
             });
+
+        return parsed.Map(installation => installation with
+        {
+            JavaFolder = _ResolveDirectoryPath(installation.JavaFolder)
+        });
+    }
+
+    /// <summary>
+    /// Android's downloaded java launcher cannot run as a normal child process (its loader
+    /// dependencies only resolve inside the embedded JVM), so the POSIX parser's optional
+    /// probe can fail. The release file and install path still contain everything needed.
+    /// </summary>
+    private static JavaInstallation? _TryCreateAndroidInstallation(string javaExePath)
+    {
+        try
+        {
+            if (!ApplicationRuntime.IsInitialized
+                || ApplicationRuntime.Current.Platform.Kind != PlatformKind.Android)
+                return null;
+
+            var binFolder = Path.GetDirectoryName(Path.GetFullPath(javaExePath));
+            var home = binFolder is null ? null : Directory.GetParent(binFolder)?.FullName;
+            if (home is null)
+                return null;
+
+            var release = Path.Combine(home, "release");
+            if (!File.Exists(release))
+                return null;
+
+            var versionText = File.ReadLines(release)
+                .Select(line => line.Trim())
+                .FirstOrDefault(line => line.StartsWith("JAVA_VERSION=", StringComparison.Ordinal));
+            if (versionText is null)
+                return null;
+
+            versionText = versionText["JAVA_VERSION=".Length..].Trim().Trim('"');
+            var normalized = versionText.Split('+', '-')[0].Replace('_', '.');
+            if (!Version.TryParse(normalized, out var version))
+                return null;
+
+            return new JavaInstallation(
+                binFolder,
+                version,
+                JavaBrandType.OpenJDK,
+                MachineType.ARM64,
+                true,
+                !File.Exists(Path.Combine(binFolder, "javac")));
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private static bool _ShouldEnableByDefault(JavaInstallation inst)
@@ -362,7 +428,7 @@ public class JavaManager(
         {
             return Directory.ResolveLinkTarget(path, true)?.FullName;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
         {
             return null;
         }

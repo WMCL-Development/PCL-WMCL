@@ -1,4 +1,5 @@
 using PCL;
+using PCL.Core.Minecraft.Java;
 
 namespace PCL.Android;
 
@@ -32,7 +33,40 @@ internal sealed class AndroidJavaRuntimeProvider : IJavaRuntimeProvider
                 package.ArchiveSize == 0 ? 0 : Math.Clamp((double)value.Bytes / package.ArchiveSize, 0, 1))),
             token,
             package.ArchiveUris);
-        return installed.Directory;
+        return installed.JavaHome;
+    }
+
+    /// <summary>
+    /// Makes runtimes that are already on disk show up after an app update, without asking
+    /// the player to download them again. Called after the Java manager is ready.
+    /// </summary>
+    public static void RegisterInstalledRuntimes()
+    {
+        var root = AndroidJavaPaths.Runtimes(global::Android.App.Application.Context);
+        foreach (var package in JavaRuntimePackage.Catalog)
+        {
+            if (JavaRuntimeInstaller.FindInstalled(root, package) is not { } installed)
+                continue;
+            JavaRuntime.Javas.AddOrUpdate(AndroidJavaSelector.CreateEntry(package, installed.JavaHome));
+        }
+    }
+
+    public JavaEntry? CreateEntry(string javaExePath)
+    {
+        var root = AndroidJavaPaths.Runtimes(global::Android.App.Application.Context);
+        var target = Path.GetFullPath(javaExePath);
+        foreach (var package in JavaRuntimePackage.Catalog)
+        {
+            if (JavaRuntimeInstaller.FindInstalled(root, package) is not { } installed)
+                continue;
+            if (string.Equals(
+                    Path.GetFullPath(JavaExecutableLayout.GetJavaExePath(installed.JavaHome)),
+                    target,
+                    StringComparison.OrdinalIgnoreCase))
+                return AndroidJavaSelector.CreateEntry(package, installed.JavaHome);
+        }
+
+        return null;
     }
 
     public Task<string> ImportArchiveAsync(string archivePath, CancellationToken token) =>
