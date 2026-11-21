@@ -331,41 +331,38 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
         IReadOnlyList<int> selected)
     {
         var installed = new List<string>();
-        var task = new Loading.LoaderTask<int, int>(
+        var tasks = selected.Select(option => new Loading.LoaderTask<int, int>(
             Lang.Text("Setup.Java.Task.Download"),
             loader =>
             {
-                for (var step = 0; step < selected.Count; step++)
-                {
-                    if (loader.IsAborted) return;
-                    var option = selected[step];
-                    var current = step;
-                    loader.DisplayNameFactory = () => provider.Options[option];
-                    loader.Progress = (double)current / selected.Count;
-                    var home = provider.InstallAsync(
-                            option,
-                            (stage, value) =>
-                            {
-                                _ = stage;
-                                if (loader.IsAborted) return;
-                                loader.Progress = (current + Math.Clamp(value, 0d, 1d)) / selected.Count;
-                            },
-                            loader.AbortedToken)
-                        .GetAwaiter().GetResult();
-                    installed.Add(home);
-                    loader.Progress = (double)(current + 1) / selected.Count;
-                }
+                loader.DisplayNameFactory = () => provider.Options[option];
+                var home = provider.InstallAsync(
+                        option,
+                        (stage, value) =>
+                        {
+                            _ = stage;
+                            if (loader.IsAborted) return;
+                            loader.Progress = Math.Clamp(value, 0d, 1d);
+                        },
+                        loader.AbortedToken)
+                    .GetAwaiter().GetResult();
+                lock (installed) installed.Add(home);
+                loader.Progress = 1d;
             })
         {
             ProgressWeight = 1d
-        };
+        }).ToList();
         var combo = new Loading.LoaderCombo<object>(
-            Lang.Text("Setup.Java.Task.Download"), [task]);
+            Lang.Text("Setup.Java.Task.Download"), tasks)
+        {
+            RemainingFiles = selected.Count
+        };
         Loading.LoaderTaskbarAdd(combo);
         BtnAdd.IsEnabled = false;
         try
         {
             await combo.WaitForExitAsync();
+            combo.RemainingFiles = 0;
             foreach (var home in installed)
             {
                 var javaExe = JavaExecutableLayout.GetJavaExePath(home);
@@ -395,6 +392,7 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
         }
         finally
         {
+            combo.RemainingFiles = 0;
             BtnAdd.IsEnabled = true;
         }
     }

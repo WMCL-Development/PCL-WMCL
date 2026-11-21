@@ -30,9 +30,10 @@ internal sealed record JavaRuntimePackage(int Major, string Version, long Archiv
         get
         {
             var primary = ArchiveUri;
-            var sources = new List<Uri> { primary };
+            var sources = new List<Uri>();
             foreach (var mirror in MirrorPrefixes)
                 sources.Add(new Uri(mirror + primary.AbsoluteUri));
+            sources.Add(primary);
             return sources;
         }
     }
