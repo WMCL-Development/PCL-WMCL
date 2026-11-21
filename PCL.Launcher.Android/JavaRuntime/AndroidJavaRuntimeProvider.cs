@@ -30,7 +30,7 @@ internal sealed class AndroidJavaRuntimeProvider : IJavaRuntimeProvider
             package,
             new InlineProgress<JavaInstallProgress>(value => progress(
                 value.Stage.ToString(),
-                package.ArchiveSize == 0 ? 0 : Math.Clamp((double)value.Bytes / package.ArchiveSize, 0, 1))),
+                MapProgress(package, value))),
             token,
             package.ArchiveUris);
         return installed.JavaHome;
@@ -84,6 +84,23 @@ internal sealed class AndroidJavaRuntimeProvider : IJavaRuntimeProvider
             await JavaRuntimeTar.ExtractAsync(archivePath, home, token);
             return home;
         }, token);
+
+    private static double MapProgress(JavaRuntimePackage package, JavaInstallProgress value)
+    {
+        var download = package.ArchiveSize <= 0
+            ? 0d
+            : Math.Clamp((double)value.Bytes / package.ArchiveSize, 0d, 1d);
+
+        // Verification/extraction report their own byte counts (or zero), so using the
+        // download ratio directly made the task jump back to 0% after the archive arrived.
+        return value.Stage switch
+        {
+            JavaInstallStage.Downloading => download * 0.75d,
+            JavaInstallStage.Verifying => 0.78d,
+            JavaInstallStage.Extracting => 0.80d + Math.Min(0.19d, download * 0.19d),
+            _ => download
+        };
+    }
 
     private sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
     {
