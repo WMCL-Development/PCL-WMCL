@@ -2,13 +2,22 @@
   "policy": "No third-party prebuilt graphics/audio binaries are committed; NativeLibs is generated.",
   "forks": [
     {
+      "name": "LWJGL-Pojav",
+      "upstream": "FCL-Team/LWJGL-Pojav",
+      "fork": "WMCL-Development/LWJGL-Pojav",
+      "license": "BSD-3-Clause",
+      "branch": "wip/rebase_3.3.3",
+      "artifacts": ["liblwjgl.so", "liblwjgl_opengl.so", "liblwjgl_stb.so", "liblwjgl_tinyfd.so"],
+      "status": "forked"
+    },
+    {
       "name": "lwjgl3-fcl",
       "upstream": "FCL-Team/lwjgl3-fcl",
       "fork": "WMCL-Development/lwjgl3-fcl",
       "license": "BSD-3-Clause",
       "upstream_commit": "80e6efee09a7",
-      "artifacts": ["liblwjgl.so", "liblwjgl_opengl.so", "liblwjgl_stb.so", "liblwjgl_tinyfd.so"],
-      "status": "fork pending"
+      "note": "Java-side LWJGL fork; native libs come from LWJGL-Pojav",
+      "status": "forked"
     },
     {
       "name": "OpenAL",
@@ -17,7 +26,7 @@
       "license": "LGPL-2.1",
       "upstream_commit": "dc83d99c95a4",
       "artifacts": ["libopenal.so"],
-      "status": "fork pending"
+      "status": "forked"
     },
     {
       "name": "MobileGlues",
@@ -26,7 +35,7 @@
       "license": "LGPL-2.1",
       "upstream_commit": "97558a69157b",
       "artifacts": ["libmobileglues.so"],
-      "status": "fork pending"
+      "status": "forked"
     },
     {
       "name": "MobileGlues-Build",
@@ -34,7 +43,15 @@
       "fork": "WMCL-Development/MobileGlues-Build",
       "license": "LGPL-2.1",
       "upstream_commit": "165141470f4d",
-      "status": "fork pending"
+      "status": "forked"
+    },
+    {
+      "name": "PojavLauncher",
+      "upstream": "PojavLauncherTeam/PojavLauncher",
+      "fork": "WMCL-Development/PojavLauncher",
+      "license": "LGPL-3.0",
+      "note": "reference for EGL/input/xawt; our xawt is an original reimplementation",
+      "status": "forked"
     }
   ],
   "local": [
@@ -50,6 +67,13 @@
       "source": "PCL.Launcher.Android/Graphics/Native/wmcl_glfw.c",
       "build": "scripts/build-wmcl-glfw-android.sh",
       "license": "Apache-2.0",
+      "status": "self-built"
+    },
+    {
+      "name": "OpenAL",
+      "source": "WMCL-Development/OpenAL",
+      "build": "scripts/build-openal-android.sh",
+      "license": "LGPL-2.1",
       "status": "self-built"
     }
   ]
