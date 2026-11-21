@@ -44,7 +44,7 @@ public sealed class AndroidGameActivity : Activity
         Window?.AddFlags(WindowManagerFlags.Fullscreen | WindowManagerFlags.KeepScreenOn);
         var root = new FrameLayout(this);
         root.SetBackgroundColor(Color.Black);
-        _view = new GameSurfaceView(this, OnTouch, OnMove, OnScroll);
+        _view = new GameSurfaceView(this, OnTouch, OnMove, OnScroll, OnDown);
         _callback = new SurfaceCallback(this);
         _view.Holder?.AddCallback(_callback);
         root.AddView(_view, new FrameLayout.LayoutParams(
@@ -258,6 +258,14 @@ public sealed class AndroidGameActivity : Activity
         return (sx, sy);
     }
 
+    private void OnDown(int x, int y)
+    {
+        var (sx, sy) = MapTouch(x, y);
+        _downX = _dragX = sx;
+        _downY = _dragY = sy;
+        _dragging = false;
+    }
+
     private void OnTouch(int x, int y, bool pressed)
     {
         var (sx, sy) = MapTouch(x, y);
@@ -271,8 +279,6 @@ public sealed class AndroidGameActivity : Activity
         {
             _dragging = false;
         }
-        global::Android.Util.Log.Info("WMCL.TOUCH",
-            $"raw={x},{y} mapped={sx},{sy} pressed={pressed} focus={HasWindowFocus}");
         _window?.PushTouch(sx, sy, pressed);
     }
 
@@ -297,16 +303,22 @@ public sealed class AndroidGameActivity : Activity
 
     private void OnScroll(int dx, int dy)
     {
+        // Two-finger vertical drag: pixel delta -> GLFW wheel units.
+        _window?.PushScroll(dx, dy);
     }
 
     private sealed class GameSurfaceView(
         Context context,
         Action<int, int, bool> touch,
         Action<int, int> move,
-        Action<int, int> scroll) : SurfaceView(context)
+        Action<int, int> scroll,
+        Action<int, int> down) : SurfaceView(context)
     {
         private float _lastX, _lastY;
+        private float _downX, _downY;
+        private long _downTime;
         private bool _multi;
+        private bool _dragged;
 
         public override bool OnTouchEvent(MotionEvent? e)
         {
@@ -316,18 +328,23 @@ public sealed class AndroidGameActivity : Activity
             {
                 case MotionEventActions.Down:
                     _multi = false;
-                    _lastX = e.GetX();
-                    _lastY = e.GetY();
-                    touch((int)e.GetX(), (int)e.GetY(), true);
+                    _dragged = false;
+                    _downX = _lastX = e.GetX();
+                    _downY = _lastY = e.GetY();
+                    _downTime = e.EventTime;
+                    // Do not click on DOWN: a second finger may arrive and turn this
+                    // gesture into a scroll. The click decision is made on UP.
+                    down((int)_downX, (int)_downY);
                     break;
                 case MotionEventActions.PointerDown:
-                    _multi = e.PointerCount >= 2;
+                    _multi = true;
                     _lastX = Average(e, true);
                     _lastY = Average(e, false);
                     break;
                 case MotionEventActions.Move:
                     if (_multi || e.PointerCount >= 2)
                     {
+                        _multi = true;
                         var y = Average(e, false);
                         var dy = (int)(y - _lastY);
                         _lastY = y;
@@ -335,6 +352,8 @@ public sealed class AndroidGameActivity : Activity
                     }
                     else
                     {
+                        if (Math.Abs(e.GetX() - _downX) + Math.Abs(e.GetY() - _downY) > 12)
+                            _dragged = true;
                         move((int)e.GetX(), (int)e.GetY());
                     }
                     break;
@@ -342,14 +361,27 @@ public sealed class AndroidGameActivity : Activity
                     _multi = e.PointerCount > 2;
                     _lastX = Average(e, true);
                     _lastY = Average(e, false);
+                    _dragged = true;
                     break;
                 case MotionEventActions.Up:
-                    touch((int)e.GetX(), (int)e.GetY(), false);
+                    var upX = e.GetX();
+                    var upY = e.GetY();
+                    var isTap = !_multi && !_dragged &&
+                                Math.Abs(upX - _downX) + Math.Abs(upY - _downY) <= 12 &&
+                                e.EventTime - _downTime <= 250;
+                    if (isTap)
+                    {
+                        // A click is a short press/release pair at the release point.
+                        touch((int)upX, (int)upY, true);
+                        touch((int)upX, (int)upY, false);
+                        PerformClick();
+                    }
                     _multi = false;
-                    PerformClick();
+                    _dragged = false;
                     break;
                 case MotionEventActions.Cancel:
                     _multi = false;
+                    _dragged = false;
                     break;
             }
             return true;

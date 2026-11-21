@@ -200,8 +200,6 @@ public sealed class AndroidJvmService : Service
                     var x = data.GetInt("x");
                     var y = data.GetInt("y");
                     var press = data.GetInt("press") != 0;
-                    global::Android.Util.Log.Info("WMCL.INPUT",
-                        $"service touch {x},{y} press={press} graphics={(owner._graphics is not null)}");
                     owner._graphics?.Touch(x, y, press);
                 }
                 else if (message.What == AndroidJvmSession.MoveMessage)

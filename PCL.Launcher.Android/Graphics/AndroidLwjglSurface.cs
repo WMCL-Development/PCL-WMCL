@@ -215,7 +215,6 @@ internal sealed unsafe class AndroidLwjglSurface : IDisposable
         }
         var post = (delegate* unmanaged<double, double, int, int>)NativeLibrary.GetExport(_shim, "wmcl_glfw_post_touch");
         var queued = post(x, y, pressed ? 1 : 0);
-        global::Android.Util.Log.Info("WMCL.INPUT", $"surface touch {x},{y} press={pressed} queued={queued}");
         // The counter tracks taps, not GLFW press/release events.
         if (queued != 0 && pressed) Interlocked.Increment(ref _touches);
     }
@@ -232,7 +231,7 @@ internal sealed unsafe class AndroidLwjglSurface : IDisposable
         if (!_attached || _shim == 0) return;
         var post = (delegate* unmanaged<double, double, int>)NativeLibrary.GetExport(_shim, "wmcl_glfw_post_scroll");
         // Input is in view pixels; GLFW scroll units are wheel notches.
-        post(x / 120.0, y / 120.0);
+        post(x / 35.0, y / 35.0);
     }
 
     public void Pointer(double x, double y, double dx, double dy)
