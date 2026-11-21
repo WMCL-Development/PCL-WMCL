@@ -21,16 +21,17 @@ internal static class AndroidJavaSelector
             .ToList();
         if (candidates.Count == 0) return null;
 
-        // Prefer an already installed runtime so launch never waits on a download that is
-        // not needed. Among installed runtimes pick the newest compatible one.
-        foreach (var package in candidates.OrderByDescending(package => package.Major))
+        // Match PCL's JavaManager.SelectSuitableJavaAsync ordering: the lowest compatible
+        // major version wins, not the newest one. That is why 1.12.2 must get Java 8 and
+        // 1.21.1 gets Java 21 when available.
+        foreach (var package in candidates)
         {
             if (JavaRuntimeInstaller.FindInstalled(root, package) is { } installed)
                 return CreateEntry(package, installed.JavaHome);
         }
 
-        // Nothing installed yet: pick the cheapest compatible runtime. AndroidJvmSession
-        // downloads it while the launch progress UI is visible.
+        // Nothing installed yet: download the lowest compatible runtime, which is the
+        // same runtimes.FirstOrDefault() rule used by the desktop launcher.
         return CreateEntry(candidates[0], IntendedHome(root, candidates[0]));
     }
 
