@@ -1,0 +1,56 @@
+{
+  "policy": "No third-party prebuilt graphics/audio binaries are committed; NativeLibs is generated.",
+  "forks": [
+    {
+      "name": "lwjgl3-fcl",
+      "upstream": "FCL-Team/lwjgl3-fcl",
+      "fork": "WMCL-Development/lwjgl3-fcl",
+      "license": "BSD-3-Clause",
+      "upstream_commit": "80e6efee09a7",
+      "artifacts": ["liblwjgl.so", "liblwjgl_opengl.so", "liblwjgl_stb.so", "liblwjgl_tinyfd.so"],
+      "status": "fork pending"
+    },
+    {
+      "name": "OpenAL",
+      "upstream": "FCL-Team/OpenAL",
+      "fork": "WMCL-Development/OpenAL",
+      "license": "LGPL-2.1",
+      "upstream_commit": "dc83d99c95a4",
+      "artifacts": ["libopenal.so"],
+      "status": "fork pending"
+    },
+    {
+      "name": "MobileGlues",
+      "upstream": "FCL-Team/MobileGlues",
+      "fork": "WMCL-Development/MobileGlues",
+      "license": "LGPL-2.1",
+      "upstream_commit": "97558a69157b",
+      "artifacts": ["libmobileglues.so"],
+      "status": "fork pending"
+    },
+    {
+      "name": "MobileGlues-Build",
+      "upstream": "FCL-Team/MobileGlues-Build",
+      "fork": "WMCL-Development/MobileGlues-Build",
+      "license": "LGPL-2.1",
+      "upstream_commit": "165141470f4d",
+      "status": "fork pending"
+    }
+  ],
+  "local": [
+    {
+      "name": "xawt",
+      "source": "PCL.Launcher.Android/Graphics/Native/xawt_stub.c",
+      "build": "scripts/build-xawt-android.sh",
+      "license": "Apache-2.0",
+      "status": "self-built"
+    },
+    {
+      "name": "wmcl_glfw",
+      "source": "PCL.Launcher.Android/Graphics/Native/wmcl_glfw.c",
+      "build": "scripts/build-wmcl-glfw-android.sh",
+      "license": "Apache-2.0",
+      "status": "self-built"
+    }
+  ]
+}
