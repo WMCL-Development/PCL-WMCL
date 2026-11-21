@@ -24,6 +24,7 @@ public static class AndroidComposition
         AvaloniaUiServiceRegistration.CustomRegistration = services =>
         {
             services.AddAndroidUiServices();
+            services.AddSingleton<IJavaRuntimeProvider, AndroidJavaRuntimeProvider>();
         };
 
         var applicationServices = new ApplicationServices
@@ -37,16 +38,8 @@ public static class AndroidComposition
         };
         ApplicationRuntime.Initialize(applicationServices);
 
-        try
-        {
-            _services = LauncherServiceRegistration.Build(applicationServices);
-            PageRegistry.Initialize(_services.GetRequiredService<PageHostFactory>());
-        }
-        catch (Exception exception)
-        {
-            try { File.AppendAllText("/sdcard/Download/DSH-Go/android-composition.log", exception + "\n"); } catch { }
-            throw;
-        }
+        _services = LauncherServiceRegistration.Build(applicationServices);
+        PageRegistry.Initialize(_services.GetRequiredService<PageHostFactory>());
     }
 
     /// <summary>
@@ -60,7 +53,5 @@ public static class AndroidComposition
         // only the natives question is platform specific, because every native library already
         // sits in the APK's lib directory and nothing has to be extracted.
         GameLaunch.PlatformNativesFolder = () => context.ApplicationInfo!.NativeLibraryDir!;
-        GameLaunch.PlatformJavaSelector = AndroidJavaSelector.Select;
-        GameLaunch.PlatformLaunchLoaders = AndroidLaunchTail.Create;
     }
 }
