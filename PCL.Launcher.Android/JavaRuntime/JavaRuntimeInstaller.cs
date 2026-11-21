@@ -20,17 +20,16 @@ internal sealed class JavaRuntimeInstaller
     // 每个运行时根目录一个安装锁：同根目录串行（含不同版本），不同根目录可并行。
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> InstallGates = new(
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, bool> ActiveStaging = new(StringComparer.Ordinal);
 
     private readonly string _root;
     private readonly HttpClient _client;
-    private readonly SemaphoreSlim _gate;
 
     public JavaRuntimeInstaller(string root, HttpClient client)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(root);
         _root = Path.GetFullPath(root);
         _client = client ?? throw new ArgumentNullException(nameof(client));
-        _gate = InstallGates.GetOrAdd(_root, static _ => new SemaphoreSlim(1, 1));
     }
 
     public InstalledJavaRuntime? FindInstalled(JavaRuntimePackage package) => FindInstalled(_root, package);
@@ -71,7 +70,12 @@ internal sealed class JavaRuntimeInstaller
         if (FindInstalled(package) is { } cached)
             return cached;
 
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        // Different JDK versions may download and extract in parallel. Serialize only
+        // installs of the same version; staging directories and final paths are distinct.
+        var gate = InstallGates.GetOrAdd(
+            _root + "|" + package.Version,
+            static _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -83,6 +87,7 @@ internal sealed class JavaRuntimeInstaller
                 return installed;
 
             var staging = Path.Combine(_root, StagingPrefix + Guid.NewGuid().ToString("N"));
+            ActiveStaging[staging] = true;
             var archive = Path.Combine(staging, "runtime.tar.xz");
             var payload = Path.Combine(staging, "jdk");
             try
@@ -112,11 +117,12 @@ internal sealed class JavaRuntimeInstaller
             finally
             {
                 TryDelete(staging);
+                ActiveStaging.TryRemove(staging, out _);
             }
         }
         finally
         {
-            _gate.Release();
+            gate.Release();
         }
     }
 
@@ -230,6 +236,8 @@ internal sealed class JavaRuntimeInstaller
         foreach (var path in Directory.EnumerateFileSystemEntries(_root))
         {
             var name = Path.GetFileName(path);
+            if (ActiveStaging.ContainsKey(path))
+                continue;
             if (name.StartsWith(StagingPrefix, StringComparison.Ordinal) ||
                 name.StartsWith(RetiredPrefix, StringComparison.Ordinal))
                 TryDelete(path);
