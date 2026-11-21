@@ -346,6 +346,7 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
                             {
                                 _ = stage;
                                 if (loader.IsAborted) return;
+                                LauncherCommon.Log($"[JDK] loader progress {option}: {value:F3}", LauncherLogLevel.Developer);
                                 loader.Progress = Math.Clamp(value, 0d, 1d);
                             },
                             loader.AbortedToken)

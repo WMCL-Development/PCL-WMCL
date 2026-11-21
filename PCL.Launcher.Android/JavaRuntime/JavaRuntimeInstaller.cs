@@ -156,6 +156,7 @@ internal sealed class JavaRuntimeInstaller
             var bytes = download.DownloadedBytes;
             if (bytes == lastBytes) continue;
             lastBytes = bytes;
+            LauncherCommon.Log($"[JDK] download progress {bytes}/{package.ArchiveSize}", LauncherLogLevel.Developer);
             progress?.Report(new(JavaInstallStage.Downloading, bytes));
         }
 
