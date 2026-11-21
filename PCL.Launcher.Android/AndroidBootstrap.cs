@@ -99,17 +99,32 @@ public static class AndroidBootstrap
             NetworkService.Initialize();
             Breadcrumb("bootstrap: 网络服务已就绪");
 
-            // Scan for Java before any window exists. The lifecycle scope starts asynchronously,
-            // and a page that asks for the manager before it finishes would find it null. Waiting
-            // here is safe precisely because this runs off the UI thread.
-            JavaService.EnsureStartedAsync().GetAwaiter().GetResult();
-            Breadcrumb("bootstrap: Java 服务已就绪");
+            // Start the Java scan in the background. Bootstrap runs on the UI thread during
+            // Avalonia's first frame; blocking it on EnsureStartedAsync() made the process
+            // miss Android's input-dispatch deadline and get killed as a background ANR.
+            // The Java page and its view model await the same shared task, and Android's
+            // launch path selects its own runtime, so no caller needs the manager here.
+            _ = InitializeJavaServiceAsync();
+            Breadcrumb("bootstrap: Java 服务后台初始化");
 
             LogWrapper.Info("Android", $"数据目录：{Paths.Data}");
         }
         catch (Exception exception)
         {
             RecordFatal("Bootstrap", exception);
+        }
+    }
+
+    private static async Task InitializeJavaServiceAsync()
+    {
+        try
+        {
+            await JavaService.EnsureStartedAsync();
+            Breadcrumb("bootstrap: Java 服务已就绪");
+        }
+        catch (Exception exception)
+        {
+            RecordFatal("JavaService", exception);
         }
     }
 
