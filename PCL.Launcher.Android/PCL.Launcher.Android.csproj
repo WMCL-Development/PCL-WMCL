@@ -41,6 +41,8 @@
              renamed back to .jar when copied to the app's private files directory. -->
         <AndroidAsset Include="Assets/lwjgl/3.3.3/*.jar.bin" />
         <AndroidAsset Include="Assets/lwjgl/3.3.3/LICENSE.md" />
+        <AndroidAsset Include="Assets/lwjgl/3.4.3/*.jar.bin" />
+        <AndroidAsset Include="Assets/native/3.4.3/*.so.bin" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Avalonia.Android" Version="12.1.6" />
