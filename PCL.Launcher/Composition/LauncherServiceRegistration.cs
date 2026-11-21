@@ -37,6 +37,12 @@ public static class LauncherServiceRegistration
         services.AddAvaloniaUi(kind);
         services.AddSingleton(applicationServices.Platform.Capabilities);
 
+        // Desktop JDK downloads use Eclipse Temurin: unlike Zulu or Microsoft OpenJDK it
+        // has real mainland mirrors and an API that pins version and SHA-256. Android
+        // replaces this registration with its own app-private JDK provider.
+        if (kind != PlatformKind.Android)
+            services.AddSingleton<IJavaRuntimeProvider, TemurinJavaRuntimeProvider>();
+
         services.AddSingleton<INavigationService>(_ => NavigationService.Instance);
         services.AddSingleton(_ => PageCatalog.Snapshot);
         services.AddSingleton<PageHostFactory>();

@@ -20,9 +20,9 @@ internal sealed record JavaRuntimePackage(int Major, string Version, long Archiv
     // mainland China. Try the same immutable asset through public prefixes before giving up.
     private static readonly string[] MirrorPrefixes =
     [
+        "https://gh-proxy.com/",
         "https://ghfast.top/",
-        "https://ghproxy.net/",
-        "https://gh-proxy.com/"
+        "https://ghproxy.net/"
     ];
 
     public IReadOnlyList<Uri> ArchiveUris
