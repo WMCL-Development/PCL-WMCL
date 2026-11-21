@@ -19,13 +19,15 @@ internal static class AndroidLaunchPlan
         // Android has no libGLX.so.0; name the translator so GL.create() never probes it.
         options.Add($"-Dorg.lwjgl.opengl.libname={Path.Combine(nativeDirectory, "libGL.so")}");
         options.Add($"-Dorg.lwjgl.glfw.libname={Path.Combine(nativeDirectory, "libwmcl_glfw.so")}");
+        var lwjglJars = AndroidLwjglAssets.EnsureInstalled(context);
+        var classPath = AndroidLwjglAssets.Filter(desktop.ClassPathEntries, lwjglJars);
         return new JavaLaunchPlan(
             options,
             desktop.MainClass,
             desktop.GameArguments,
             desktop.WorkingDirectory,
             nativeDirectory,
-            desktop.ClassPathEntries);
+            classPath);
     }
 
     private static bool IsDeviceProperty(string option) =>
