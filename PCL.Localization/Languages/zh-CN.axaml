@@ -2784,6 +2784,10 @@
     <sys:String x:Key="Setup.Java.Task.Import">正在导入 Java 运行时</sys:String>
     <sys:String x:Key="Setup.Java.AddFailed">未能成功将 Java 加入列表中</sys:String>
     <sys:String x:Key="Setup.Java.Added">已添加 Java！</sys:String>
+    <sys:String x:Key="Setup.Java.Delete.Title">删除 Java</sys:String>
+    <sys:String x:Key="Setup.Java.Delete.Message">确定删除 {0}？其运行时文件也会被删除。</sys:String>
+    <sys:String x:Key="Setup.Java.Deleted">Java 已删除。</sys:String>
+    <sys:String x:Key="Setup.Java.DeleteFailed">删除 Java 失败。</sys:String>
     <sys:String x:Key="Setup.Java.AlreadyExists">Java 已经存在，不用再次添加……</sys:String>
     <sys:String x:Key="Setup.Java.AutoSelect.Info">Java 选择自动挡，依据游戏需要自动选择合适的 Java</sys:String>
     <sys:String x:Key="Setup.Java.AutoSelect.Title">自动选择</sys:String>

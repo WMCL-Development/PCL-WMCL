@@ -328,6 +328,12 @@ public static partial class JavaRuntime
     /// </summary>
     public static bool IsGameSet64BitJava(McInstance? relatedVersion = null)
     {
+        // Android 的运行时由启动器自己下载，不存在“系统安装的 64 位 Java”这个概念，
+        // 但 JavaService 照常启动，这里只需跳过对用户配置值的解析。
+        // Android only ships arm64 runtimes downloaded by the launcher, so the
+        // "system has no 64-bit Java" warning must never apply there.
+        if (OperatingSystem.IsAndroid()) return true;
+
         try
         {
             var userSetup = Config.Launch.SelectedJava;

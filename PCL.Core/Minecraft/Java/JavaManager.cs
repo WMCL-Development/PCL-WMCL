@@ -55,6 +55,24 @@ public class JavaManager(
         return true;
     }
 
+    /// <summary>Removes a Java entry and its persisted configuration.</summary>
+    public bool Remove(JavaEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        var exePath = _NormalizePath(entry.Installation.JavaExePath);
+        lock (_javaEntries)
+        {
+            foreach (var key in _javaEntries.Keys
+                         .Where(key => string.Equals(_NormalizePath(key), exePath,
+                             StringComparison.OrdinalIgnoreCase))
+                         .ToList())
+                _javaEntries.Remove(key);
+        }
+
+        SaveConfig();
+        return true;
+    }
+
     public void SaveConfig()
     {
         try

@@ -2712,6 +2712,10 @@
     <sys:String x:Key="Setup.Java.Add">新增</sys:String>
     <sys:String x:Key="Setup.Java.AddFailed">未能成功將 Java 加入清單中</sys:String>
     <sys:String x:Key="Setup.Java.Added">已新增 Java！</sys:String>
+    <sys:String x:Key="Setup.Java.Delete.Title">刪除 Java</sys:String>
+    <sys:String x:Key="Setup.Java.Delete.Message">確定刪除 {0}？其執行階段檔案也會被刪除。</sys:String>
+    <sys:String x:Key="Setup.Java.Deleted">Java 已刪除。</sys:String>
+    <sys:String x:Key="Setup.Java.DeleteFailed">刪除 Java 失敗。</sys:String>
     <sys:String x:Key="Setup.Java.AlreadyExists">Java 已經存在，不用再次新增……</sys:String>
     <sys:String x:Key="Setup.Java.AutoSelect.Info">Java 選擇自動模式，依據遊戲需要自動選擇合適的 Java</sys:String>
     <sys:String x:Key="Setup.Java.AutoSelect.Title">自動選擇</sys:String>
