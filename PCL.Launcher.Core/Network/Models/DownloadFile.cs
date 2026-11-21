@@ -18,7 +18,8 @@ public class DownloadFile
         string localPath,
         FileChecker? checker = null,
         bool useBrowserUserAgent = false,
-        string customUserAgent = "")
+        string customUserAgent = "",
+        bool preferSlowFallback = false)
     {
         Urls = urls.Where(url => !string.IsNullOrWhiteSpace(url)).Distinct().ToList();
         LocalPath = localPath;
@@ -26,6 +27,7 @@ public class DownloadFile
         Check = checker;
         UseBrowserUserAgent = useBrowserUserAgent;
         CustomUserAgent = customUserAgent;
+        PreferSlowFallback = preferSlowFallback;
     }
 
     public int Id { get; } = LauncherCommon.GetUuid();
@@ -35,6 +37,12 @@ public class DownloadFile
     public FileChecker? Check { get; }
     public bool UseBrowserUserAgent { get; }
     public string CustomUserAgent { get; }
+
+    /// <summary>
+    /// When this file has several mirror URLs, abandon a source that is connected but
+    /// extremely slow and try the next URL instead of waiting for its normal timeout.
+    /// </summary>
+    public bool PreferSlowFallback { get; }
     public NetState State { get; set; } = NetState.WaitingToCheck;
     public long TotalSize { get; set; } = -1;
     public bool IsUnknownSize { get; set; } = true;
