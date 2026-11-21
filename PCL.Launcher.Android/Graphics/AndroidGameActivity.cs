@@ -28,6 +28,8 @@ public sealed class AndroidGameActivity : Activity
     private bool _resumed;
     private bool _surfaceReady;
     private bool _completed;
+    private int _surfaceWidth;
+    private int _surfaceHeight;
 
     protected override void OnCreate(Bundle? state)
     {
@@ -42,7 +44,7 @@ public sealed class AndroidGameActivity : Activity
         Window?.AddFlags(WindowManagerFlags.Fullscreen | WindowManagerFlags.KeepScreenOn);
         var root = new FrameLayout(this);
         root.SetBackgroundColor(Color.Black);
-        _view = new GameSurfaceView(this, (x, y, pressed) => _window?.PushTouch(x, y, pressed));
+        _view = new GameSurfaceView(this, OnTouch);
         _callback = new SurfaceCallback(this);
         _view.Holder?.AddCallback(_callback);
         root.AddView(_view, new FrameLayout.LayoutParams(
@@ -174,7 +176,11 @@ public sealed class AndroidGameActivity : Activity
 
         public void SurfaceChanged(ISurfaceHolder holder, Format format, int width, int height)
         {
+            activity._surfaceWidth = width;
+            activity._surfaceHeight = height;
             activity._surfaceReady = width > 0 && height > 0;
+            global::Android.Util.Log.Info("WMCL.TOUCH",
+                $"surface changed {width}x{height}, view {activity._view?.Width}x{activity._view?.Height}");
             activity._window?.Resize(width, height);
             activity.TryStart();
         }
@@ -186,14 +192,29 @@ public sealed class AndroidGameActivity : Activity
         }
     }
 
+    private void OnTouch(int x, int y, bool pressed)
+    {
+        if (_view is not { Width: > 0, Height: > 0 } view) return;
+
+        // The SurfaceView may be composited at a different buffer size than the view,
+        // especially on devices that use display resolution scaling.  GLFW and
+        // Minecraft use the surface size, while MotionEvent is in view pixels.
+        var sx = _surfaceWidth > 0 ? (int)((long)x * _surfaceWidth / view.Width) : x;
+        var sy = _surfaceHeight > 0 ? (int)((long)y * _surfaceHeight / view.Height) : y;
+        global::Android.Util.Log.Info("WMCL.TOUCH",
+            $"raw={x},{y} view={view.Width}x{view.Height} surface={_surfaceWidth}x{_surfaceHeight} mapped={sx},{sy} pressed={pressed}");
+        _window?.PushTouch(sx, sy, pressed);
+    }
+
     private sealed class GameSurfaceView(Context context, Action<int, int, bool> touch) : SurfaceView(context)
     {
         public override bool OnTouchEvent(MotionEvent? e)
         {
             if (Width <= 0 || Height <= 0 || e is null) return true;
-            if (e.ActionMasked is MotionEventActions.Down or MotionEventActions.Up)
-                touch((int)e.GetX(), (int)e.GetY(), e.ActionMasked == MotionEventActions.Down);
-            if (e.ActionMasked == MotionEventActions.Up) PerformClick();
+            var action = e.ActionMasked;
+            if (action is MotionEventActions.Down or MotionEventActions.Move or MotionEventActions.Up)
+                touch((int)e.GetX(), (int)e.GetY(), action is MotionEventActions.Down or MotionEventActions.Move);
+            if (action == MotionEventActions.Up) PerformClick();
             return true;
         }
 
