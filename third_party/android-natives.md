@@ -32,20 +32,25 @@ WMCL-Development/PojavLauncher       <- PojavLauncherTeam/PojavLauncher（参考
 xawt 不需要 fork：源码已经在本仓库，直接 NDK 编译。  
 `WMCL-GLFW`、`WMCL-Android-JDK`、EasyTier 已经是我们自己的。
 
-## LWJGL 版本矩阵
+## LWJGL 策略
 
-| Minecraft | LWJGL |
+不按 Minecraft 原版 LWJGL 版本逐个构建原生库。采用与 FCL 相同的版本过滤方案：
+
+1. 启动前从版本 JSON 中移除所有 org.lwjgl 库（LibFilter）
+2. 运行时统一注入我们自带的 LWJGL：
+   - 普通 LWJGL3 版本：3.3.3
+   - LWJGL >= 3.4.1 的版本（26.2+）：3.4.1
+   - LWJGL2 时代（<=1.12.2）：lwjglx 兼容层
+3. 原生库路径指向对应版本目录，不再使用游戏自带 LWJGL
+
+| Minecraft | 实际使用的 LWJGL |
 |---|---|
-| ≤ 1.12.2 | LWJGL 2.9.4 / lwjglx |
-| 1.13.2 | 3.1.6 |
-| 1.14–1.18.2 | 3.2.x |
-| 1.19–1.20.1 | 3.3.1 |
-| 1.20.4 | 3.3.2 |
-| 1.20.5–1.21.11 | 3.3.3 |
+| <= 1.12.2 | 3.3.3 + lwjglx |
+| 1.13–1.21.11 | 3.3.3（覆盖原版 3.1.6/3.2.x/3.3.1/3.3.2） |
 | 26.2 | 3.4.1 |
-| 26.3 | 3.4.3 |
+| 26.3 | 先试 3.4.1；不兼容再补 3.4.3 |
 
-当前只接入了 3.3.3，后续需要按版本准备 `lwjgl/<version>/` 目录。
+因此只需要维护 3.3.3 和 3.4.1 两套原生库；3.3.6 分支可以忽略。
 
 ## xawt
 
