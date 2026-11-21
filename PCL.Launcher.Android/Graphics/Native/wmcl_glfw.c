@@ -273,6 +273,31 @@ void glfwSetWindowMonitor(GLFWwindow *w, GLFWmonitor *m, int x, int y, int width
 int glfwWindowShouldClose(GLFWwindow *w) { return !valid(w) || atomic_load(&close_requested); }
 void glfwSetWindowShouldClose(GLFWwindow *w, int value) { if (valid(w)) atomic_store(&close_requested, value != 0); }
 void glfwSetWindowTitle(GLFWwindow *w, const char *text) { (void)w; (void)text; }
+const char *glfwGetWindowTitle(GLFWwindow *w) { (void)w; return "Minecraft"; }
+
+/* GLFW 3.4.3 IME additions. The shim does not drive an IME yet, but Java must be
+ * able to resolve every symbol in GLFW$Functions at class initialization. */
+void *glfwSetPreeditCallback(GLFWwindow *w, void *callback) { (void)w; (void)callback; return NULL; }
+void *glfwSetPreeditCandidateCallback(GLFWwindow *w, void *callback) { (void)w; (void)callback; return NULL; }
+void *glfwSetIMEStatusCallback(GLFWwindow *w, void *callback) { (void)w; (void)callback; return NULL; }
+void glfwGetPreeditCursorRectangle(GLFWwindow *w, int *x, int *y, int *width, int *height)
+{
+    (void)w;
+    if (x) *x = 0;
+    if (y) *y = 0;
+    if (width) *width = 0;
+    if (height) *height = 0;
+}
+void glfwSetPreeditCursorRectangle(GLFWwindow *w, int x, int y, int width, int height)
+{
+    (void)w; (void)x; (void)y; (void)width; (void)height;
+}
+const char *glfwGetPreeditCandidate(GLFWwindow *w, int index)
+{
+    (void)w; (void)index;
+    return "";
+}
+void glfwResetPreeditText(GLFWwindow *w) { (void)w; }
 void glfwSetWindowIcon(GLFWwindow *w, int n, const GLFWimage *icons) { (void)w; (void)n; (void)icons; }
 void glfwSetWindowSizeLimits(GLFWwindow *w, int a, int b, int c, int d) { (void)w; (void)a; (void)b; (void)c; (void)d; }
 

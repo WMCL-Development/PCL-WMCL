@@ -3,61 +3,109 @@ using Android.Content;
 namespace PCL.Android;
 
 /// <summary>
-/// Ships our own LWJGL 3.3.3 Java bindings (built from WMCL-Development/lwjgl3)
-/// with the launcher. Game versions that bundle another LWJGL version are
-/// filtered and use this ABI-matched Java/native pair instead.
+/// Installs one of our LWJGL runtimes from APK assets. Java jars always match
+/// the native libraries selected by the same version string.
 /// </summary>
 internal static class AndroidLwjglAssets
 {
-    private const string AssetRoot = "lwjgl/3.3.3";
-    private const string InstalledMarker = ".installed-1";
+    internal sealed record Runtime(
+        string Version,
+        IReadOnlyList<string> Jars,
+        string? NativeDirectory);
 
-    private static readonly string[] JarNames =
+    private const string InstalledMarker = ".installed-6";
+
+    private static readonly (string Version, string[] Jars)[] Catalogs =
     [
-        "lwjgl.jar",
-        "lwjgl-glfw.jar",
-        "lwjgl-opengl.jar",
-        "lwjgl-openal.jar",
-        "lwjgl-stb.jar",
-        "lwjgl-tinyfd.jar",
-        "lwjgl-nanovg.jar",
-        "lwjgl-vma.jar",
-        "lwjgl-freetype.jar",
-        "lwjgl-shaderc.jar",
-        "lwjgl-spvc.jar",
-        "lwjgl-lwjglx.jar"
+        ("3.3.3",
+        [
+            "lwjgl.jar", "lwjgl-glfw.jar", "lwjgl-opengl.jar", "lwjgl-openal.jar",
+            "lwjgl-stb.jar", "lwjgl-tinyfd.jar", "lwjgl-nanovg.jar", "lwjgl-vma.jar",
+            "lwjgl-freetype.jar", "lwjgl-shaderc.jar", "lwjgl-spvc.jar",
+            "lwjgl-lwjglx.jar", "lwjgl-compat.jar"
+        ]),
+        ("3.4.3",
+        [
+            "lwjgl.jar", "lwjgl-glfw.jar", "lwjgl-opengl.jar", "lwjgl-openal.jar",
+            "lwjgl-stb.jar", "lwjgl-tinyfd.jar", "lwjgl-vma.jar", "lwjgl-freetype.jar",
+            "lwjgl-shaderc.jar", "lwjgl-spvc.jar", "lwjgl-opengles.jar", "lwjgl-sdl.jar"
+        ])
     ];
 
-    public static IReadOnlyList<string> EnsureInstalled(Context context)
+    public static string SelectVersion(IReadOnlyList<string> classPath)
     {
-        var root = Path.Combine(context.FilesDir!.AbsolutePath, "lwjgl", "3.3.3");
-        var marker = Path.Combine(root, InstalledMarker);
-        if (File.Exists(marker))
-            return JarNames.Select(name => Path.Combine(root, name)).ToArray();
-
-        Directory.CreateDirectory(root);
-        var assets = context.Assets ?? throw new InvalidOperationException("Android AssetManager unavailable.");
-        var listed = assets.List(AssetRoot);
-        if (listed is null || listed.Length == 0)
-            throw new InvalidOperationException("APK is missing the bundled LWJGL 3.3.3 jars.");
-
-        foreach (var assetName in listed)
-        {
-            if (!assetName.EndsWith(".jar.bin", StringComparison.OrdinalIgnoreCase)) continue;
-            var destination = Path.Combine(root, assetName[..^4]);
-            using var input = assets.Open($"{AssetRoot}/{assetName}");
-            using var output = File.Create(destination);
-            input.CopyTo(output);
-        }
-        File.WriteAllText(marker, "ok");
-        return JarNames.Select(name => Path.Combine(root, name)).ToArray();
+        var names = classPath.Select(Path.GetFileName).Where(name => name is not null).ToArray();
+        return names.Any(name => name!.Contains("lwjgl-3.4", StringComparison.OrdinalIgnoreCase))
+            ? "3.4.3"
+            : "3.3.3";
     }
 
-    public static IReadOnlyList<string> Filter(IReadOnlyList<string> classPath, IReadOnlyList<string> lwjglJars)
+    public static Runtime EnsureInstalled(Context context, string version)
+    {
+        var catalog = Catalogs.FirstOrDefault(entry => entry.Version == version);
+        if (catalog.Version is null)
+            throw new InvalidOperationException($"没有内置 LWJGL {version} 运行时。");
+
+        var files = context.FilesDir!.AbsolutePath;
+        var jarRoot = Path.Combine(files, "lwjgl", version);
+        var nativeRoot = Path.Combine(files, "lwjgl-native", version);
+        var jarMarker = Path.Combine(jarRoot, InstalledMarker);
+        var nativeMarker = Path.Combine(nativeRoot, InstalledMarker);
+        var assets = context.Assets ?? throw new InvalidOperationException("Android AssetManager unavailable.");
+
+        if (!File.Exists(jarMarker))
+        {
+            Directory.CreateDirectory(jarRoot);
+            CopyAssets(assets, $"lwjgl/{version}", jarRoot);
+            File.WriteAllText(jarMarker, "ok");
+        }
+
+        string? nativeDirectory = null;
+        var nativeAssets = assets.List($"native/{version}") ?? [];
+        if (nativeAssets.Length > 0)
+        {
+            if (!File.Exists(nativeMarker))
+            {
+                Directory.CreateDirectory(nativeRoot);
+                CopyAssets(assets, $"native/{version}", nativeRoot);
+                File.WriteAllText(nativeMarker, "ok");
+            }
+            nativeDirectory = nativeRoot;
+        }
+
+        return new Runtime(
+            version,
+            catalog.Jars.Select(name => Path.Combine(jarRoot, name)).ToArray(),
+            nativeDirectory);
+    }
+
+    private static void CopyAssets(global::Android.Content.Res.AssetManager assets, string assetRoot, string destination)
+    {
+        var names = assets.List(assetRoot) ?? [];
+        foreach (var assetName in names)
+        {
+            string outputName;
+            if (assetName.EndsWith(".jar.bin", StringComparison.OrdinalIgnoreCase))
+                outputName = assetName[..^4];
+            else if (assetName.EndsWith(".so.bin", StringComparison.OrdinalIgnoreCase))
+                outputName = assetName[..^4];
+            else if (assetName.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+                outputName = assetName;
+            else
+                continue;
+
+            using var input = assets.Open($"{assetRoot}/{assetName}");
+            using var output = File.Create(Path.Combine(destination, outputName));
+            input.CopyTo(output);
+        }
+    }
+
+    public static IReadOnlyList<string> Filter(IReadOnlyList<string> classPath, Runtime runtime)
     {
         var needsReplacement = classPath.Any(IsGameLwjglJar) &&
                                classPath.Where(IsGameLwjglJar)
-                                   .Any(path => !Path.GetFileName(path).Contains("3.3.3", StringComparison.Ordinal));
+                                   .Any(path => !Path.GetFileName(path)
+                                       .Contains(runtime.Version, StringComparison.Ordinal));
         if (!needsReplacement)
             return classPath;
 
@@ -67,10 +115,10 @@ internal static class AndroidLwjglAssets
             return name.StartsWith("lwjgl-2.", StringComparison.OrdinalIgnoreCase) ||
                    name.StartsWith("lwjgl_util-2.", StringComparison.OrdinalIgnoreCase);
         });
-        var lwjglx = lwjglJars.FirstOrDefault(path =>
+        var lwjglx = runtime.Jars.FirstOrDefault(path =>
             Path.GetFileName(path).Equals("lwjgl-lwjglx.jar", StringComparison.OrdinalIgnoreCase));
-        var output = new List<string>(classPath.Count + lwjglJars.Count + 1);
-        output.AddRange(lwjglJars.Where(path => !ReferenceEquals(path, lwjglx)));
+        var output = new List<string>(classPath.Count + runtime.Jars.Count + 1);
+        output.AddRange(runtime.Jars.Where(path => !ReferenceEquals(path, lwjglx)));
         if (usesLwjgl2 && lwjglx is not null)
             output.Add(lwjglx);
         foreach (var entry in classPath)
@@ -88,7 +136,6 @@ internal static class AndroidLwjglAssets
     private static bool IsGameLwjglJar(string path)
     {
         var name = Path.GetFileName(path);
-        // Keep PCL's own lwjgl-unsafe-agent.jar; only replace Minecraft's LWJGL modules.
         if (name.Equals("lwjgl-unsafe-agent.jar", StringComparison.OrdinalIgnoreCase))
             return false;
         return name.Equals("lwjgl.jar", StringComparison.OrdinalIgnoreCase) ||
