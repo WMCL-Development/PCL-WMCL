@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Android.App;
 using Android.Opengl;
 using Android.Runtime;
 using Android.Util;
@@ -14,7 +15,11 @@ internal sealed unsafe class AndroidLwjglSurface : IDisposable
 {
     private const string LogTag = "WMCL.GLFW";
     private const string ShimName = "libwmcl_glfw.so";
-    private const string TranslatorName = "libGL.so";
+    private const string TranslatorName = "libSimpleFPEWrapper.so";
+    private const string MobileGluesName = "libGL.so";
+
+    [DllImport("libc", SetLastError = true)]
+    private static extern int setenv(string name, string value, int overwrite);
     private static AndroidLwjglSurface? _current;
 
     private Surface? _window;
@@ -95,9 +100,11 @@ internal sealed unsafe class AndroidLwjglSurface : IDisposable
         if (_nativeWindow == 0) return false;
         _surface = _egl.CreateWindowSurface(_display, _config, _nativeWindow, [TranslatorEgl.None]);
         if (_surface == 0) return false;
-        _isCurrent = _egl.MakeCurrent(_display, _surface, _surface, _context);
-        Log.Info(LogTag, $"EGL surface replaced; current={_isCurrent}");
-        return _isCurrent;
+        // Do not bind here: this runs on the Android UI thread. The render thread
+        // binds when it next calls glfwMakeContextCurrent/glfwGetProcAddress.
+        _isCurrent = false;
+        Log.Info(LogTag, "EGL surface replaced");
+        return true;
     }
 
     /// <summary>Creates the GLES context, then hands it to the GLFW shim. Runs on the Java thread.</summary>
@@ -108,11 +115,22 @@ internal sealed unsafe class AndroidLwjglSurface : IDisposable
         _gles = NativeLibrary.Load("libGLESv3.so");
         _shim = NativeLibrary.Load(ShimName);
 
+        // SFPEW sits between LWJGL and MobileGlues and provides the fixed-function
+        // pipeline Minecraft 1.16.x needs. Point it at MobileGlues explicitly.
+        var appNative = Application.Context.ApplicationInfo?.NativeLibraryDir;
+        if (!string.IsNullOrEmpty(appNative))
+        {
+            setenv("SFPEW_EGL", Path.Combine(appNative, MobileGluesName), 1);
+            setenv("SFPEW_LAYER", "1", 1);
+        }
         // A desktop-GL translator must create the context itself; Android's EGL14 would hide it.
-        if (NativeLibrary.TryLoad(TranslatorName, out var translator))
+        nint translator = 0;
+        if (NativeLibrary.TryLoad(TranslatorName, out translator) ||
+            NativeLibrary.TryLoad(MobileGluesName, out translator))
         {
             _translator = translator;
             _egl = TranslatorEgl.TryCreate(translator);
+            Log.Info(LogTag, $"GL translator loaded: {TranslatorName}");
         }
 
         int width, height;
@@ -134,14 +152,24 @@ internal sealed unsafe class AndroidLwjglSurface : IDisposable
             ]);
             if (config == 0) throw new InvalidOperationException("Translator eglChooseConfig failed.");
             _config = config;
+            // 1.16.x needs the deprecated fixed-function entry points. Ask for a
+            // compatibility profile; fall back to the plain GLES3 context if the
+            // translator does not implement EGL_KHR_create_context profiles.
             _context = egl.CreateContext(_display, config,
-                [TranslatorEgl.ContextClientVersion, 3, TranslatorEgl.None]);
+            [
+                TranslatorEgl.ContextClientVersion, 3,
+                TranslatorEgl.ContextOpenGlProfileMask, TranslatorEgl.OpenGlCompatibilityProfileBit,
+                TranslatorEgl.None
+            ]);
+            if (_context == 0)
+                _context = egl.CreateContext(_display, config,
+                    [TranslatorEgl.ContextClientVersion, 3, TranslatorEgl.None]);
             if (_context == 0) throw new InvalidOperationException("Translator eglCreateContext failed.");
             _surface = egl.CreateWindowSurface(_display, config, _nativeWindow, [TranslatorEgl.None]);
             if (_surface == 0) throw new InvalidOperationException("Translator eglCreateWindowSurface failed.");
-            if (!egl.MakeCurrent(_display, _surface, _surface, _context))
-                throw new InvalidOperationException("Translator eglMakeCurrent failed.");
-            _isCurrent = true;
+            // EGL contexts are current per native thread. Binding here would pin the
+            // context to the JVM main thread and make Minecraft's render thread fail.
+            _isCurrent = false;
             if (!egl.TryQuerySize(_display, _surface, out width, out height))
             {
                 width = 1280;
@@ -172,9 +200,7 @@ internal sealed unsafe class AndroidLwjglSurface : IDisposable
             var surface = EGL14.EglCreateWindowSurface(display, config, _window, [EGL14.EglNone], 0);
             if (surface is null || surface.Equals(EGL14.EglNoSurface))
                 throw new InvalidOperationException("eglCreateWindowSurface failed.");
-            if (!EGL14.EglMakeCurrent(display, surface, surface, context))
-                throw new InvalidOperationException("eglMakeCurrent failed.");
-            _isCurrent = true;
+            _isCurrent = false;
             _legacy = new LegacyEgl { Display = display, Surface = surface, Context = context };
             var size = new int[2];
             width = EGL14.EglQuerySurface(display, surface, EGL14.EglWidth, size, 0) ? Math.Max(1, size[0]) : 1280;
@@ -279,18 +305,17 @@ internal sealed unsafe class AndroidLwjglSurface : IDisposable
         if (!current.ApplyPendingSurface()) return 0;
         if (attach == 0)
         {
-            if (!current._isCurrent) return 1;
-            if (current._egl is { } egl) egl.MakeCurrent(current._display, 0, 0, 0);
-            else EGL14.EglMakeCurrent(current._legacy.Display!, EGL14.EglNoSurface, EGL14.EglNoSurface, EGL14.EglNoContext);
-            current._isCurrent = false;
+            // MC 1.16 sometimes calls glfwMakeContextCurrent(NULL) from another
+            // thread. EGL is single-thread-current; honouring that unbind would
+            // leave the render thread without a context and every swap would fail.
             return 1;
         }
-        if (current._isCurrent) return 1;
         var ok = current._egl is { } builder
             ? builder.MakeCurrent(current._display, current._surface, current._surface, current._context)
             : EGL14.EglMakeCurrent(current._legacy.Display!, current._legacy.Surface!, current._legacy.Surface!,
                 current._legacy.Context!);
         current._isCurrent = ok;
+        Log.Info(LogTag, $"MakeCurrent(attach={attach}) ok={ok} surface={current._surface:x} thread={Environment.CurrentManagedThreadId}");
         return ok ? 1 : 0;
     }
 
@@ -298,11 +323,21 @@ internal sealed unsafe class AndroidLwjglSurface : IDisposable
     private static int SwapBuffers()
     {
         var current = Volatile.Read(ref _current);
-        if (current is null || !current.ApplyPendingSurface() || !current._isCurrent) return 0;
+        if (current is null) { Log.Info(LogTag, "SwapBuffers no current"); return 0; }
+        var applied = current.ApplyPendingSurface();
+        if (!applied || !current._isCurrent)
+        {
+            Log.Info(LogTag, $"SwapBuffers skip applied={applied} current={current._isCurrent} surface={current._surface:x} thread={Environment.CurrentManagedThreadId}");
+            return 0;
+        }
         var ok = current._egl is { } egl
             ? egl.SwapBuffers(current._display, current._surface)
             : EGL14.EglSwapBuffers(current._legacy.Display!, current._legacy.Surface!);
-        if (!ok) return 0;
+        if (!ok)
+        {
+            Log.Info(LogTag, $"SwapBuffers egl failed surface={current._surface:x} thread={Environment.CurrentManagedThreadId} error={(current._egl is { } e ? e.GetError() : -1):x}");
+            return 0;
+        }
         current.Present();
         return 1;
     }
@@ -317,9 +352,20 @@ internal sealed unsafe class AndroidLwjglSurface : IDisposable
         if (current is null || name is null) return 0;
         var symbol = Marshal.PtrToStringUTF8((nint)name);
         if (symbol is null) return 0;
+        if (symbol == "glAlphaFunc") Log.Info(LogTag, "GetProcAddress(glAlphaFunc) begin");
         if (current._egl is { } egl && egl.GetProcAddress(symbol) is var translated && translated != 0)
             return translated;
-        return current._gles != 0 && NativeLibrary.TryGetExport(current._gles, symbol, out var address) ? address : 0;
+        // Desktop-GL entry points such as glAlphaFunc are exported by libGL.so but
+        // not returned by the translator's eglGetProcAddress. Fall back to the
+        // translator's export table before falling back to GLES.
+        if (current._translator != 0 && NativeLibrary.TryGetExport(current._translator, symbol, out var desktop))
+        {
+            if (symbol == "glAlphaFunc") Log.Info(LogTag, $"GetProcAddress(glAlphaFunc) desktop={desktop:x}");
+            return desktop;
+        }
+        var address = current._gles != 0 && NativeLibrary.TryGetExport(current._gles, symbol, out var gles) ? gles : 0;
+        if (symbol == "glAlphaFunc") Log.Info(LogTag, $"GetProcAddress(glAlphaFunc) gles={address:x}");
+        return address;
     }
 
     public void Dispose()
