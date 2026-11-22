@@ -18,6 +18,8 @@ internal sealed unsafe class TranslatorEgl
     public const int GreenSize = 0x3023;
     public const int BlueSize = 0x3022;
     public const int ContextClientVersion = 0x3098;
+    public const int ContextOpenGlProfileMask = 0x30FD;
+    public const int OpenGlCompatibilityProfileBit = 0x0002;
     public const int Width = 0x3057;
     public const int Height = 0x3056;
     public const int None = 0x3038;
@@ -37,6 +39,7 @@ internal sealed unsafe class TranslatorEgl
     private readonly nint _releaseThread;
     private readonly nint _getProcAddress;
     private readonly nint _bindApi;
+    private readonly nint _getError;
 
     private TranslatorEgl(nint library)
     {
@@ -54,6 +57,7 @@ internal sealed unsafe class TranslatorEgl
         _releaseThread = Export(library, "eglReleaseThread");
         _getProcAddress = Export(library, "eglGetProcAddress");
         _bindApi = Export(library, "eglBindAPI");
+        _getError = Export(library, "eglGetError");
     }
 
     /// <summary>Returns null when the library does not expose a usable EGL implementation.</summary>
@@ -73,6 +77,8 @@ internal sealed unsafe class TranslatorEgl
         NativeLibrary.TryGetExport(library, name, out var address) ? address : 0;
 
     public nint GetDisplay() => ((delegate* unmanaged<int, nint>)_getDisplay)(DefaultDisplay);
+
+    public int GetError() => _getError != 0 ? ((delegate* unmanaged<int>)_getError)() : -1;
 
     public bool Initialize(nint display) =>
         ((delegate* unmanaged<nint, int*, int*, int>)_initialize)(display, null, null) != 0;

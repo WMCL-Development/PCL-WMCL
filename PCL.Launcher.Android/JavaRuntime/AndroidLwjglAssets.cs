@@ -13,10 +13,16 @@ internal static class AndroidLwjglAssets
         IReadOnlyList<string> Jars,
         string? NativeDirectory);
 
-    private const string InstalledMarker = ".installed-6";
+    private const string InstalledMarker = ".installed-7";
 
     private static readonly (string Version, string[] Jars)[] Catalogs =
     [
+        ("3.2.3",
+        [
+            "lwjgl.jar", "lwjgl-glfw.jar", "lwjgl-opengl.jar", "lwjgl-openal.jar",
+            "lwjgl-stb.jar", "lwjgl-tinyfd.jar", "lwjgl-vma.jar", "lwjgl-opengles.jar",
+            "lwjgl-egl.jar"
+        ]),
         ("3.3.3",
         [
             "lwjgl.jar", "lwjgl-glfw.jar", "lwjgl-opengl.jar", "lwjgl-openal.jar",
@@ -35,9 +41,12 @@ internal static class AndroidLwjglAssets
     public static string SelectVersion(IReadOnlyList<string> classPath)
     {
         var names = classPath.Select(Path.GetFileName).Where(name => name is not null).ToArray();
-        return names.Any(name => name!.Contains("lwjgl-3.4", StringComparison.OrdinalIgnoreCase))
-            ? "3.4.3"
-            : "3.3.3";
+        if (names.Any(name => name!.Contains("lwjgl-3.4", StringComparison.OrdinalIgnoreCase)))
+            return "3.4.3";
+        if (names.Any(name => name!.Contains("lwjgl-3.2", StringComparison.OrdinalIgnoreCase) ||
+                             name.Contains("lwjgl-3.1", StringComparison.OrdinalIgnoreCase)))
+            return "3.2.3";
+        return "3.3.3";
     }
 
     public static Runtime EnsureInstalled(Context context, string version)
@@ -138,8 +147,12 @@ internal static class AndroidLwjglAssets
         var name = Path.GetFileName(path);
         if (name.Equals("lwjgl-unsafe-agent.jar", StringComparison.OrdinalIgnoreCase))
             return false;
+        // Minecraft ships per-module jars such as lwjgl-opengl-3.2.2.jar and
+        // lwjgl-glfw-3.2.2.jar. They must all leave the classpath when we inject a
+        // runtime, otherwise old classes shadow the injected LWJGL version.
         return name.Equals("lwjgl.jar", StringComparison.OrdinalIgnoreCase) ||
-               name.StartsWith("lwjgl-3.", StringComparison.OrdinalIgnoreCase) ||
-               name.StartsWith("lwjgl-2.", StringComparison.OrdinalIgnoreCase);
+               name.StartsWith("lwjgl-", StringComparison.OrdinalIgnoreCase) ||
+               name.StartsWith("lwjgl_", StringComparison.OrdinalIgnoreCase) ||
+               name.StartsWith("jinput", StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -73,7 +73,7 @@ internal static class AndroidLaunchPlan
         options.Add($"-Dorg.lwjgl.librarypath={libraryPath}");
         options.Add($"-Dorg.lwjgl.system.SharedLibraryExtractPath={libraryPath}");
         // Android has no libGLX.so.0; name the translator so GL.create() never probes it.
-        options.Add($"-Dorg.lwjgl.opengl.libname={Path.Combine(appNative, "libGL.so")}");
+        options.Add($"-Dorg.lwjgl.opengl.libname={Path.Combine(appNative, "libSimpleFPEWrapper.so")}");
         options.Add($"-Dorg.lwjgl.glfw.libname={Path.Combine(appNative, "libwmcl_glfw.so")}");
         var openal = runtime.NativeDirectory is { } nativeLibraries
             ? Path.Combine(nativeLibraries, "libopenal.so")
@@ -82,6 +82,8 @@ internal static class AndroidLaunchPlan
         // Android 13+ tagged pointers abort inside bionic free() when LWJGL's
         // malloc_usable_size-based allocator gets a tagged pointer.
         options.Add("-Dorg.lwjgl.system.allocator=system");
+        options.Add("-Dorg.lwjgl.util.Debug=true");
+        options.Add("-Dorg.lwjgl.util.DebugLoader=true");
 
         return new JavaLaunchPlan(
             options,

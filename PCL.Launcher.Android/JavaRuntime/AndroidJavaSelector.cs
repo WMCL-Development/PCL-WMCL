@@ -21,6 +21,17 @@ internal static class AndroidJavaSelector
             .ToList();
         if (candidates.Count == 0) return null;
 
+        // Old LWJGL 3.2.2/3.3.x + Java 8 on Android 13 aborts in the VM's native free()
+        // with "Pointer tag ... was truncated". Minecraft 1.13-1.16.5 can run on Java 17,
+        // so use the modern runtime for those versions instead of the desktop-preferred 8.
+        var androidPreferred = AndroidPreferredMajor();
+        if (androidPreferred is { } preferred)
+        {
+            var preferredCandidates = candidates.Where(package => package.Major == preferred).ToList();
+            if (preferredCandidates.Count > 0)
+                candidates = preferredCandidates;
+        }
+
         // Match PCL's JavaManager.SelectSuitableJavaAsync ordering: the lowest compatible
         // major version wins, not the newest one. That is why 1.12.2 must get Java 8 and
         // 1.21.1 gets Java 21 when available.
@@ -33,6 +44,18 @@ internal static class AndroidJavaSelector
         // Nothing installed yet: download the lowest compatible runtime, which is the
         // same runtimes.FirstOrDefault() rule used by the desktop launcher.
         return CreateEntry(candidates[0], IntendedHome(root, candidates[0]));
+    }
+
+    private static int? AndroidPreferredMajor()
+    {
+        var instance = InstanceList.McMcInstanceSelected;
+        if (instance?.Info is not { Valid: true } info) return null;
+        // Info.vanilla normalizes 1.16.5 to 16.0.5.
+        return info.vanilla.Major switch
+        {
+            >= 13 and <= 16 => 17,
+            _ => null
+        };
     }
 
     private static bool IsCompatible(JavaRuntimePackage package, Version minVersion, Version maxVersion,

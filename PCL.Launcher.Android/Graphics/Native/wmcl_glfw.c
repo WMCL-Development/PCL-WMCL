@@ -231,6 +231,14 @@ GLFWwindow *glfwCreateWindow(int w, int h, const char *title, GLFWmonitor *displ
     window = (Window){ .width=video_mode.width, .height=video_mode.height, .focused=GLFW_TRUE, .cursor_mode=GLFW_CURSOR_NORMAL };
     WMCL_LOGI("create_window requested=%dx%d actual=%dx%d ptr=%p", w, h, window.width, window.height, (void*)&window);
     window_exists = true;
+    // Desktop GLFW makes the new context current on the calling thread. MC 1.16
+    // calls OpenGL through libGL directly and never goes through glfwGetProcAddress.
+    if (!host.make_current(1)) {
+        window_exists = false;
+        fail(GLFW_PLATFORM_ERROR, "WMCL EGL context bind failed");
+        return NULL;
+    }
+    current = true;
     // Minecraft creates the window with its requested 854x480 size, then never
     // queries the real surface size. Queue the actual size so its Window fields
     // (and therefore mouse coordinates) are updated once callbacks are installed.
@@ -246,9 +254,13 @@ void glfwDestroyWindow(GLFWwindow *w)
 }
 void glfwMakeContextCurrent(GLFWwindow *w)
 {
-    if (!initialized || (w && !valid(w))) { fail(GLFW_NO_WINDOW_CONTEXT, "No WMCL EGL window"); return; }
-    if (!host.make_current(w != NULL)) { fail(GLFW_PLATFORM_ERROR, "WMCL EGL context bind failed"); return; }
-    current = w != NULL;
+    // Android owns one surface/render thread. Unbinding from another thread
+    // (Minecraft 1.16 does this during teardown/setup) would break presentation.
+    if (!initialized) { fail(GLFW_NO_WINDOW_CONTEXT, "No WMCL EGL window"); return; }
+    if (!w) return;
+    if (!valid(w)) { fail(GLFW_NO_WINDOW_CONTEXT, "No WMCL EGL window"); return; }
+    if (!host.make_current(1)) { fail(GLFW_PLATFORM_ERROR, "WMCL EGL context bind failed"); return; }
+    current = true;
 }
 GLFWwindow *glfwGetCurrentContext(void) { return current ? (GLFWwindow *)&window : NULL; }
 void glfwSwapBuffers(GLFWwindow *w)
@@ -256,7 +268,14 @@ void glfwSwapBuffers(GLFWwindow *w)
     if (!valid(w) || !current || !host.swap_buffers()) fail(GLFW_PLATFORM_ERROR, "WMCL EGL swap failed");
 }
 void glfwSwapInterval(int interval) { if (current && host.swap_interval) host.swap_interval(interval); }
-GLFWglproc glfwGetProcAddress(const char *name) { return current && name ? host.get_proc_address(name) : NULL; }
+GLFWglproc glfwGetProcAddress(const char *name)
+{
+    if (!current || !name) return NULL;
+    // LWJGL 3.2.x may first touch GL on Minecraft's render thread without calling
+    // glfwMakeContextCurrent. Bind the surface to that thread while resolving GL.
+    host.make_current(1);
+    return host.get_proc_address(name);
+}
 void glfwGetFramebufferSize(GLFWwindow *w, int *x, int *y)
 {
     if (x) *x=valid(w) ? window.width : 0;
