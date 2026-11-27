@@ -65,6 +65,10 @@ public static class SubPageIds
         "SetupLauncherLanguage");
 
     public static readonly SubPageId LinkLobby = new(PageIds.Link, "LinkLobby");
+    public static readonly SubPageId MoreToolbox = new(PageIds.More, "MoreToolbox");
+    public static readonly SubPageId MoreAbout = new(PageIds.More, "MoreAbout");
+    public static readonly SubPageId MoreFeedback = new(PageIds.More, "MoreFeedback");
+    public static readonly SubPageId MoreLog = new(PageIds.More, "MoreLog");
     public static readonly SubPageId ToolsGameLink = new(PageIds.Tools, "ToolsGameLink");
     public static readonly SubPageId ToolsTest = new(PageIds.Tools, "ToolsTest");
 

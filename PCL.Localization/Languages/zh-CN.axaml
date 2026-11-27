@@ -3476,6 +3476,10 @@
     <sys:String x:Key="Tools.Left.Lobby">大厅</sys:String>
     <sys:String x:Key="Tools.Left.Multiplayer">联机</sys:String>
     <sys:String x:Key="Tools.Left.Utilities">奇妙小工具</sys:String>
+    <sys:String x:Key="More.Left.Toolbox">工具箱</sys:String>
+    <sys:String x:Key="More.Left.About">关于</sys:String>
+    <sys:String x:Key="More.Left.Feedback">反馈</sys:String>
+    <sys:String x:Key="More.Left.Log">日志</sys:String>
     <sys:String x:Key="Tools.Left.Utilities.Title">百宝箱</sys:String>
 
     <!-- Tools.GameLink -->

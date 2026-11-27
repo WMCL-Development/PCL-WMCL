@@ -12,7 +12,7 @@ public static class PageCatalog
             new DownloadPageModule(),
             new SetupPageModule(),
             new LinkPageModule(),
-            new ToolsPageModule(),
+            new MorePageModule(),
             new InstancePageModule(),
             new ShellPageModule()
         ]));
