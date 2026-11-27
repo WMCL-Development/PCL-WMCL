@@ -63,6 +63,7 @@
     </ItemGroup>
     <ItemGroup>
         <AvaloniaResource Include="Assets/IconPacks/**" />
+        <AvaloniaResource Include="Assets/controls/**" />
         <AvaloniaResource Include="Assets/Images/**" />
         <AvaloniaResource Include="Assets/Fonts/**" />
     </ItemGroup>

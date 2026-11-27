@@ -69,6 +69,11 @@
                     </Grid>
                     <shell:ExtraButtonsPanel x:Name="PanExtraButtons"
                                              Grid.Row="1" />
+                    <Panel x:Name="PanFullScreen"
+                           Grid.RowSpan="2"
+                           ZIndex="10"
+                           IsVisible="False"
+                           Background="#FF1C222C" />
                     <Panel x:Name="PanDialogLayer"
                            Grid.RowSpan="2"
                            ZIndex="2"

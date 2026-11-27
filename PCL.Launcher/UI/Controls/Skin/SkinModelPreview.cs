@@ -15,7 +15,7 @@ namespace PCL.UI.Controls.Skin;
 /// Skin and Cape are borrowed: callers own their lifetime. Yaw=0 faces forward, 180 shows the cape/back.
 /// Left drag rotates yaw/pitch, right or middle drag pans, the wheel zooms, and Home resets the view.
 /// </summary>
-public sealed class SkinModelPreview : Control
+public sealed class SkinModelPreview : Decorator
 {
     public static readonly StyledProperty<Bitmap?> SkinProperty =
         AvaloniaProperty.Register<SkinModelPreview, Bitmap?>(nameof(Skin));
@@ -45,12 +45,20 @@ public sealed class SkinModelPreview : Control
     private Bitmap? _preparedCape;
     private SkinModelRasterizer.Texture? _skinPixels;
     private SkinModelRasterizer.Texture? _capePixels;
-    private SkinModelRasterizer? _rasterizer;
+    private ISkinPreviewBackend _backend = SkinPreviewBackendFactory.Create();
     private WriteableBitmap? _frame;
     private (int Width, int Height, double Yaw, double Pitch, double Zoom, double PanX, double PanY, string Variant)? _renderKey;
     private bool _hideOpaqueHat;
     private bool _dragging;
     private bool _panning;
+    private int[] _rowBuffer = [];
+    private GlSkinPreviewControl? _gpu;
+    private bool _walkAnimation;
+    private IReadOnlyList<SkinModelGeometry.Face>? _cachedFaces;
+    private bool _cachedFacesLegacy;
+    private bool _cachedFacesCape;
+    private string _cachedFacesVariant = "";
+    private int _textureVersion;
 
     // 触摸屏双指手势：缩放 + 平移。
     private readonly Dictionary<int, Point> _touchPoints = [];
@@ -71,6 +79,13 @@ public sealed class SkinModelPreview : Control
         Focusable = true;
         ClipToBounds = true;
         RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.None);
+        _gpu = new GlSkinPreviewControl(this);
+        _gpu.AvailabilityChanged += _ =>
+        {
+            _gpu?.RequestNextFrameRendering();
+            InvalidateVisual();
+        };
+        Child = _gpu;
     }
 
     public Bitmap? Skin { get => GetValue(SkinProperty); set => SetValue(SkinProperty, value); }
@@ -81,6 +96,18 @@ public sealed class SkinModelPreview : Control
     public double Zoom { get => GetValue(ZoomProperty); set => SetValue(ZoomProperty, value); }
     public double PanX { get => GetValue(PanXProperty); set => SetValue(PanXProperty, value); }
     public double PanY { get => GetValue(PanYProperty); set => SetValue(PanYProperty, value); }
+
+    public bool WalkAnimation
+    {
+        get => _walkAnimation;
+        set
+        {
+            if (_walkAnimation == value) return;
+            _walkAnimation = value;
+            _gpu?.RequestNextFrameRendering();
+            InvalidateVisual();
+        }
+    }
 
     public void ResetView()
     {
@@ -97,8 +124,10 @@ public sealed class SkinModelPreview : Control
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == SkinProperty) { _preparedSkin = null; _skinPixels = null; _renderKey = null; }
-        if (change.Property == CapeProperty) { _preparedCape = null; _capePixels = null; _renderKey = null; }
+        if (change.Property == SkinProperty) { _preparedSkin = null; _skinPixels = null; _renderKey = null; _cachedFaces = null; _textureVersion++; }
+        if (change.Property == CapeProperty) { _preparedCape = null; _capePixels = null; _renderKey = null; _cachedFaces = null; _textureVersion++; }
+        if (change.Property == VariantProperty) { _renderKey = null; _cachedFaces = null; }
+        _gpu?.RequestNextFrameRendering();
     }
 
     public override void Render(DrawingContext context)
@@ -107,6 +136,7 @@ public sealed class SkinModelPreview : Control
         // Transparent hit surface keeps dragging available even in the spaces between limbs.
         context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
         if (Bounds.Width <= 0 || Bounds.Height <= 0) return;
+        if (_gpu is { IsReady: true, HasRenderedFrame: true }) return;
         var skin = Skin ?? DefaultSkin.Value;
         if (skin is null) return;
         try
@@ -129,29 +159,43 @@ public sealed class SkinModelPreview : Control
                 _preparedCape = cape;
                 _renderKey = null;
             }
-            // Honour device scaling, but bound CPU/memory cost even for a maximised editor.
+            // This preview is a software rasterizer. Keep full detail when idle, but
+            // render at a smaller framebuffer while dragging/pinching so gestures stay smooth.
+            var interactive = _dragging || _panning || _isPinching || _touchPoints.Count > 0;
+            var maxDimension = interactive ? 256d : 512d;
             var deviceScale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-            var resolutionScale = Math.Min(deviceScale, 768 / Math.Max(Bounds.Width, Bounds.Height));
+            var resolutionScale = Math.Min(deviceScale, maxDimension / Math.Max(Bounds.Width, Bounds.Height));
             var width = Math.Clamp((int)Math.Ceiling(Bounds.Width * resolutionScale), 1, 768);
             var height = Math.Clamp((int)Math.Ceiling(Bounds.Height * resolutionScale), 1, 768);
             var key = (width, height, Yaw, Pitch, Zoom, PanX * resolutionScale, PanY * resolutionScale, Variant);
             if (_renderKey != key)
             {
-                var faces = SkinModelGeometry.Build(string.Equals(Variant, "slim", StringComparison.OrdinalIgnoreCase), legacy, capeValid);
-                if (_hideOpaqueHat) faces = faces.Where(face => face.Part != "Hat").ToArray();
-                var pixels = (_rasterizer ??= new()).Render(_skinPixels!, _capePixels, faces,
+                if (_cachedFaces is null || _cachedFacesLegacy != legacy || _cachedFacesCape != capeValid ||
+                    _cachedFacesVariant != Variant)
+                {
+                    var built = SkinModelGeometry.Build(
+                        string.Equals(Variant, "slim", StringComparison.OrdinalIgnoreCase), legacy, capeValid);
+                    _cachedFaces = _hideOpaqueHat ? built.Where(face => face.Part != "Hat").ToArray() : built;
+                    _cachedFacesLegacy = legacy;
+                    _cachedFacesCape = capeValid;
+                    _cachedFacesVariant = Variant;
+                }
+                var faces = _cachedFaces;
+                var pixels = _backend.Render(_skinPixels!, _capePixels, faces,
                     width, height, Yaw, Pitch, Zoom, key.Item6, key.Item7);
                 if (_frame is null || _frame.PixelSize.Width != width || _frame.PixelSize.Height != height)
                 {
                     _frame?.Dispose();
                     _frame = new WriteableBitmap(new PixelSize(width, height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
                 }
+                if (_rowBuffer.Length < width) _rowBuffer = new int[width];
                 using (var buffer = _frame.Lock())
                 {
-                    var row = new int[width];
+                    var row = _rowBuffer;
                     for (var y = 0; y < height; y++)
                     {
-                        for (var x = 0; x < width; x++) row[x] = unchecked((int)pixels[y * width + x]);
+                        var source = y * width;
+                        for (var x = 0; x < width; x++) row[x] = unchecked((int)pixels[source + x]);
                         Marshal.Copy(row, 0, buffer.Address + y * buffer.RowBytes, width);
                     }
                 }
@@ -185,6 +229,67 @@ public sealed class SkinModelPreview : Control
             for (var x = 32 * scale; x < 64 * scale; x++)
                 if (Marshal.ReadInt32(buffer.Address, y * buffer.RowBytes + x * 4) != background) return false;
         return true;
+    }
+
+    internal bool TryPrepareGpu()
+    {
+        var skin = Skin ?? DefaultSkin.Value;
+        if (skin is null || !ValidSkin(skin.PixelSize)) return false;
+        var legacy = skin.PixelSize.Height * 2 == skin.PixelSize.Width;
+        if (!ReferenceEquals(_preparedSkin, skin))
+        {
+            _skinPixels = SkinModelRasterizer.Texture.Read(skin);
+            _hideOpaqueHat = legacy && HasBlankOpaqueHat(skin);
+            _preparedSkin = skin;
+            _textureVersion++;
+        }
+        var cape = Cape;
+        var capeValid = cape is not null && cape.PixelSize.Width is >= 64 and <= 4096 &&
+            cape.PixelSize.Width % 64 == 0 && cape.PixelSize.Height * 2 == cape.PixelSize.Width;
+        if (!ReferenceEquals(_preparedCape, cape))
+        {
+            _capePixels = capeValid ? SkinModelRasterizer.Texture.Read(cape!) : null;
+            _preparedCape = cape;
+            _textureVersion++;
+        }
+        if (_cachedFaces is null || _cachedFacesLegacy != legacy || _cachedFacesCape != capeValid ||
+            _cachedFacesVariant != Variant)
+        {
+            var built = SkinModelGeometry.Build(
+                string.Equals(Variant, "slim", StringComparison.OrdinalIgnoreCase), legacy, capeValid);
+            _cachedFaces = _hideOpaqueHat ? built.Where(face => face.Part != "Hat").ToArray() : built;
+            _cachedFacesLegacy = legacy;
+            _cachedFacesCape = capeValid;
+            _cachedFacesVariant = Variant;
+        }
+        return true;
+    }
+
+    internal bool TryGetRenderTexture(out uint[]? skin, out int skinWidth, out int skinHeight,
+        out int textureVersion, out uint[]? cape, out int capeWidth, out int capeHeight)
+    {
+        skin = null; cape = null; skinWidth = skinHeight = capeWidth = capeHeight = 0;
+        textureVersion = _textureVersion;
+        if (!TryPrepareGpu() || _skinPixels is null) return false;
+        skin = _skinPixels.Pixels;
+        skinWidth = _skinPixels.Width;
+        skinHeight = _skinPixels.Height;
+        if (_capePixels is not null)
+        {
+            cape = _capePixels.Pixels;
+            capeWidth = _capePixels.Width;
+            capeHeight = _capePixels.Height;
+        }
+        textureVersion = _textureVersion;
+        return true;
+    }
+
+    internal void TryGetGeometry(out IReadOnlyList<SkinModelGeometry.Face>? faces,
+        out double yaw, out double pitch, out double zoom, out double panX, out double panY)
+    {
+        faces = null; yaw = Yaw; pitch = Pitch; zoom = Zoom; panX = PanX; panY = PanY;
+        if (!TryPrepareGpu()) return;
+        faces = _cachedFaces;
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -273,6 +378,8 @@ public sealed class SkinModelPreview : Control
         _dragging = false;
         _dragPointer = null;
         e.Pointer.Capture(null);
+        _renderKey = null;
+        InvalidateVisual();
         e.Handled = true;
     }
 
@@ -283,6 +390,8 @@ public sealed class SkinModelPreview : Control
         _dragPointer = null;
         _touchPoints.Clear();
         _isPinching = false;
+        _renderKey = null;
+        InvalidateVisual();
     }
 
     private void BeginPinch()
@@ -339,7 +448,7 @@ public sealed class SkinModelPreview : Control
         _preparedCape = null;
         _skinPixels = null;
         _capePixels = null;
-        _rasterizer = null;
+        _backend = SkinPreviewBackendFactory.Create();
         _renderKey = null;
         base.OnDetachedFromVisualTree(e);
     }

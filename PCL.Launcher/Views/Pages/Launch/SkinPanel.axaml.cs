@@ -41,6 +41,8 @@ public partial class SkinPanel : UserControl
         }
 
         _model = this.FindControl<SkinModelPreview>("Model")!;
+        var walk = this.FindControl<CheckBox>("ChkWalk")!;
+        walk.IsCheckedChanged += (_, _) => _model.WalkAnimation = walk.IsChecked == true;
 
         BtnPickSkin.Click += async (_, _) => await PickSkinAsync().ConfigureAwait(true);
         BtnUploadSkin.Click += async (_, _) => await UploadSkinAsync().ConfigureAwait(true);
