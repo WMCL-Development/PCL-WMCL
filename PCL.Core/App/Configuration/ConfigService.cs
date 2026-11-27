@@ -48,6 +48,7 @@ public sealed partial class ConfigService
     /// <returns>若配置键存在，则为 <c>true</c>，否则为 <c>false</c></returns>
     public static bool TryGetConfigItemNoType(string key, [NotNullWhen(true)] out ConfigItem? item)
     {
+        if (!_isConfigItemsInitialized) InitializeForHost();
         return _Items.TryGetValue(key, out item);
     }
 
@@ -59,6 +60,7 @@ public sealed partial class ConfigService
     /// <exception cref="InvalidOperationException">配置项尚未初始化完成</exception>
     public static bool TryGetConfigItem<TValue>(string key, out ConfigItem<TValue>? item)
     {
+        if (!_isConfigItemsInitialized) InitializeForHost();
         if (!_isConfigItemsInitialized) throw new InvalidOperationException("Not initialized");
         var result = TryGetConfigItemNoType(key, out var value);
         item = result ? value as ConfigItem<TValue> : null;
@@ -329,6 +331,14 @@ public sealed partial class ConfigService
 
     private static bool _isProvidersInitialized;
     private static bool _isConfigItemsInitialized;
+
+    /// <summary>Host-owned initialization hook for platforms without the desktop lifecycle.</summary>
+    public static void InitializeForHost()
+    {
+        if (IsInitialized) return;
+        if (!Lifecycle.StartCustomService(new ConfigService()))
+            throw new InvalidOperationException("Config service could not be started");
+    }
 
     [LifecycleStart]
     private static void _Start()

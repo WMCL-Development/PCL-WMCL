@@ -60,6 +60,9 @@ public partial class NetworkService
     private static ServiceProvider? _provider;
     private static IHttpClientFactory? _factory;
 
+    /// <summary>Host-owned initialization hook for platforms without the desktop lifecycle.</summary>
+    public static void InitializeForHost() => _Start();
+
     [LifecycleStart]
     private static void _Start()
     {

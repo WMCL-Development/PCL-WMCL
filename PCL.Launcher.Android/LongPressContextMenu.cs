@@ -119,7 +119,6 @@ public static class LongPressContextMenu
                 // 先按「右键」语义通知订阅者，再抛 ContextRequested 交给页面处理。
                 if (source is Control target)
                 {
-                    PCL.UI.TouchRightClick.Raise(target);
                     target.RaiseEvent(new ContextRequestedEventArgs());
                 }
             }

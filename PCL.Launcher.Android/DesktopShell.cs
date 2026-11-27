@@ -4,6 +4,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using PCL.Core.UI.Animation;
+using PCL.Core.UI.Background;
 using PCL.Core.UI.Animation.Core;
 using PCL.Core.UI.Animation.Easings;
 using PCL.Navigation;
@@ -18,7 +19,7 @@ namespace PCL.Android;
 ///     （标题栏 / 左栏背景 / 左右栏宿主 / 浮动按钮 / 提示层 / 弹窗层），
 ///     窗口专属能力（最小化、关闭、拖动、背景层、缩放）在 Android 上不适用。
 /// </summary>
-public sealed class DesktopShell : UserControl, IFullScreenHost
+public sealed class DesktopShell : UserControl
 {
     private readonly Panel _fullScreen = new()
     {
@@ -201,9 +202,6 @@ public sealed class DesktopShell : UserControl, IFullScreenHost
 
         ApplyUiScale(scaleHost);
 
-        // 设置页修改「界面缩放」后重新应用。
-        PCL.UI.UiScaleNotifier.Changed += () => Dispatcher.UIThread.Post(() => ApplyUiScale(scaleHost));
-
         // Avalonia 默认把安全区（含摄像头挖孔）作为 Padding 加到 TopLevel 子控件上，
         // 这里关掉，让内容真正铺满整屏。
         TopLevel.SetAutoSafeAreaPadding(this, false);
@@ -229,10 +227,6 @@ public sealed class DesktopShell : UserControl, IFullScreenHost
         // 关键：把左右栏宿主交给路由，否则 NavigateCore 会因 _rightHost 为空直接返回。
         PageRouter.Attach(_leftHost, _rightHost);
 
-        // 无窗口平台：弹窗与提示直接渲染到层内。
-        DialogPresenter.Instance.Attach(dialogLayer);
-        HintPresenter.Instance.Attach(hintLayer);
-
         // 背景层：按配置绘制颜色主题渐变或背景图片。
         try
         {
@@ -247,7 +241,6 @@ public sealed class DesktopShell : UserControl, IFullScreenHost
 
         // 触摸屏没有右键：长按映射为右键菜单。
         LongPressContextMenu.Install(this);
-        TouchHover.Install(this);
 
         // 左栏背景宽度跟随左栏实际宽度；左栏隐藏时归零，避免残留一条白色列。
         // 切换页面时用宽度动画过渡，避免"闪一下"。

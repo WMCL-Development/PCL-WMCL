@@ -89,4 +89,7 @@
         </ItemGroup>
         <Delete Files="@(_PublishPdb)" />
     </Target>
+    <ItemGroup>
+        <InternalsVisibleTo Include="PCL.Launcher.Android" />
+    </ItemGroup>
 </Project>

@@ -1,5 +1,8 @@
+using PCL.Core.App.Configuration;
 using PCL.Core.App.IoC;
+using PCL.Core.IO.Net;
 using PCL.Core.Logging;
+using PCL.Core.Minecraft;
 using PCL.Core.UI.Animation;
 using PCL.Platform.Android;
 using PCL.UI;
@@ -22,16 +25,18 @@ public static class AndroidRuntimeSetup
         if (_done) return;
         _done = true;
 
+        Step("config", ConfigService.InitializeForHost);
+        Step("logging", LogService.InitializeStandalone);
+        Step("network", NetworkService.InitializeForHost);
         Step("platform-ui", AndroidComposition.Initialize);
         Step("bootstrap", AndroidBootstrap.Initialize);
-        // 日志服务在桌面由 IoC 生命周期启动；Android 没有完整的生命周期，这里手动初始化，
-        // 否则「查看日志」页面拿不到 Logger，日志也不会落盘到 Paths.Data/Log。
-        Step("animation", AnimationRegistration.Register);
+        Step("java", () => _ = JavaService.InitializeForHostAsync());
         Step("dialogs", () =>
         {
-            DialogPresenter.Install();
-            HintPresenter.Install();
+            PCL.Core.UI.Dialogs.DialogService.Instance.Presenter = new PCL.UI.DialogPresenter();
+            PCL.Core.UI.Hints.HintService.Instance.Presenter = new PCL.UI.HintPresenter();
         });
+        Step("animation", AnimationRegistration.Register);
         Step("localization", InitLocalization);
 
         Step("notification-channel", AndroidNotifications.EnsureChannel);

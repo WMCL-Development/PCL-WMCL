@@ -56,6 +56,17 @@ public class LogService : ILifecycleLogService
     /// Runs at the highest priority in the <see cref="LifecycleState.Loading" /> phase so that
     /// every later service is logged.
     /// </summary>
+    /// <summary>Host-owned initialization hook for platforms without the desktop lifecycle.</summary>
+    public static void InitializeStandalone() => new LogService().StartAsync().GetAwaiter().GetResult();
+
+    /// <summary>Host-owned shutdown hook.</summary>
+    public static void ShutdownStandalone()
+    {
+        if (_wrapperRegistered) LogWrapper.OnLog -= _OnWrapperLog;
+        _wrapperRegistered = false;
+        _logger = null;
+    }
+
     public Task StartAsync()
     {
         Context.Trace("正在初始化 Logger 实例");

@@ -30,7 +30,7 @@ public static class AndroidServiceRegistration
         services.AddSingleton<IFatalDialogService, LinuxFatalDialogService>();
         services.AddSingleton<IKeyProtectorFactory, UnixKeyProtectorFactory>();
         services.AddSingleton<IPlatformPathService, LinuxPlatformPathService>();
-        services.AddSingleton<ILaunchScriptService, PosixLaunchScriptService>();
+        services.AddSingleton<ILaunchScriptService>(_ => new PosixLaunchScriptService(".sh"));
         services.AddSingleton<IServerLaunchScriptService>(_ => new PosixServerLaunchScriptService(".sh"));
         services.AddSingleton<IMinecraftPlatformRules, LinuxMinecraftPlatformRules>();
         services.AddSingleton<IShellCommandService, PosixShellCommandService>();

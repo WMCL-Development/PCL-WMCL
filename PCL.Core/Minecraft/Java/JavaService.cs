@@ -13,6 +13,9 @@ public sealed partial class JavaService
     private static JavaManager? _javaManager;
     public static JavaManager JavaManager => _javaManager!;
 
+    /// <summary>Host-owned initialization hook for platforms without the desktop lifecycle.</summary>
+    public static Task InitializeForHostAsync() => _StartAsync();
+
     [LifecycleStart]
     private static async Task _StartAsync()
     {

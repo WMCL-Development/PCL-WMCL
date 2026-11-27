@@ -8,7 +8,7 @@ namespace PCL.Android;
 /// archive by SHA-256 and the installer verifies before unpacking, so a broken transfer or a
 /// mirror cannot silently produce a half-valid runtime.
 /// </summary>
-internal sealed class AndroidJavaRuntimeProvider : IJavaRuntimeProvider
+internal sealed class AndroidJavaRuntimeProvider
 {
     private readonly HttpClient _client = new() { Timeout = TimeSpan.FromMinutes(5) };
 

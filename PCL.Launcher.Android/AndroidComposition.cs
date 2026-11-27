@@ -24,7 +24,6 @@ public static class AndroidComposition
         AvaloniaUiServiceRegistration.CustomRegistration = services =>
         {
             services.AddAndroidUiServices();
-            services.AddSingleton<IJavaRuntimeProvider, AndroidJavaRuntimeProvider>();
         };
 
         var applicationServices = new ApplicationServices
@@ -38,8 +37,16 @@ public static class AndroidComposition
         };
         ApplicationRuntime.Initialize(applicationServices);
 
-        _services = LauncherServiceRegistration.Build(applicationServices);
-        PageRegistry.Initialize(_services.GetRequiredService<PageHostFactory>());
+        try
+        {
+            _services = LauncherServiceRegistration.Build(applicationServices);
+            PageRegistry.Initialize(_services.GetRequiredService<PageHostFactory>());
+        }
+        catch (Exception exception)
+        {
+            try { File.AppendAllText("/sdcard/Download/DSH-Go/android-composition.log", exception + "\n"); } catch { }
+            throw;
+        }
     }
 
     /// <summary>
