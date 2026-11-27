@@ -136,8 +136,7 @@ internal sealed class JavaRuntimeInstaller
         var download = new PCL.Network.DownloadFile(
             uris,
             archive,
-            new FileChecker(actualSize: package.ArchiveSize, hash: package.Sha256),
-            preferSlowFallback: true);
+            new FileChecker(actualSize: package.ArchiveSize, hash: package.Sha256));
 
         progress?.Report(new(JavaInstallStage.Downloading));
         var downloadTask = PCL.Network.FileDownloader.DownloadAsync(

@@ -41,6 +41,7 @@
         <Compile Remove="AndroidEasyTierJni.cs" />
         <Compile Remove="AndroidEasyTierProcess.cs" />
         <Compile Remove="EasyTierVpnService.cs" />
+        <Compile Remove="AndroidVpnController.cs" />
     </ItemGroup>
     <ItemGroup>
         <!-- Our own LWJGL 3.3.3 Java bindings. The .bin suffix keeps the Android
@@ -55,12 +56,12 @@
         <AndroidAsset Include="Assets/native/3.4.3/*.so.bin" />
     </ItemGroup>
     <ItemGroup>
-        <PackageReference Include="Avalonia.Android" Version="12.1.6" />
+        <PackageReference Include="Avalonia.Android" Version="12.2.0" />
         <!-- Sentry 的 buildTransitive 会禁止 AndroidEnableAssemblyCompression=false，
              而 CoreCLR 运行时需要未压缩的程序集，这里只取程序集本身、跳过其构建目标。 -->
         <PackageReference Include="Sentry" Version="6.6.0" ExcludeAssets="build;buildTransitive" />
-        <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
-        <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />
+        <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.0" />
+        <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.0" />
         <PackageReference Include="SharpCompress" Version="0.50.1" />
     </ItemGroup>
     <ItemGroup>

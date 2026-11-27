@@ -36,21 +36,6 @@ internal sealed class AndroidJavaRuntimeProvider : IJavaRuntimeProvider
         return installed.JavaHome;
     }
 
-    /// <summary>
-    /// Makes runtimes that are already on disk show up after an app update, without asking
-    /// the player to download them again. Called after the Java manager is ready.
-    /// </summary>
-    public static void RegisterInstalledRuntimes()
-    {
-        var root = AndroidJavaPaths.Runtimes(global::Android.App.Application.Context);
-        foreach (var package in JavaRuntimePackage.Catalog)
-        {
-            if (JavaRuntimeInstaller.FindInstalled(root, package) is not { } installed)
-                continue;
-            JavaRuntime.Javas.AddOrUpdate(AndroidJavaSelector.CreateEntry(package, installed.JavaHome));
-        }
-    }
-
     public JavaEntry? CreateEntry(string javaExePath)
     {
         var root = AndroidJavaPaths.Runtimes(global::Android.App.Application.Context);

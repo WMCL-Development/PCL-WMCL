@@ -301,7 +301,7 @@ public sealed class DesktopShell : UserControl, IFullScreenHost
     /// <summary>按设置里的「界面缩放」百分比缩放内容，默认 100%（不缩放）。</summary>
     private static void ApplyUiScale(LayoutTransformControl host)
     {
-        var scale = Math.Clamp(PCL.Core.App.Config.Preference.UiScalePercent, 80, 150) / 100d;
+        const double scale = 1d;
         host.LayoutTransform = Math.Abs(scale - 1d) < 0.01d
             ? null
             : new ScaleTransform(scale, scale);

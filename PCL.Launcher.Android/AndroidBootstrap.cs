@@ -58,7 +58,6 @@ public static class AndroidBootstrap
         _done = true;
 
         // 最先挂上崩溃钩子，保证后续任何异常都能落盘并弹出崩溃界面。
-        CrashHooks.ReportCrash = AndroidCrashDialog.Show;
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
             WriteCrash("UnhandledException", e.ExceptionObject as Exception);
@@ -85,47 +84,14 @@ public static class AndroidBootstrap
 
         try
         {
-            ConfigService.BeginRegistration();
-            Breadcrumb("bootstrap: 配置项已登记");
-
-            // Paths already resolved through PCL_ANDROID_ROOT, which AndroidPaths.Prepare points at
-            // the external app directory when it is usable. Do not override it here: doing so
-            // pinned every derived path (the Minecraft folder included) to app-private storage.
+            // Paths are resolved through PCL_ANDROID_ROOT by AndroidPaths.Prepare.
             Directory.CreateDirectory(Paths.Data);
-
-            ConfigService.Initialize();
-            Breadcrumb("bootstrap: 配置已加载");
-
-            NetworkService.Initialize();
-            Breadcrumb("bootstrap: 网络服务已就绪");
-
-            // Start the Java scan in the background. Bootstrap runs on the UI thread during
-            // Avalonia's first frame; blocking it on EnsureStartedAsync() made the process
-            // miss Android's input-dispatch deadline and get killed as a background ANR.
-            // The Java page and its view model await the same shared task, and Android's
-            // launch path selects its own runtime, so no caller needs the manager here.
-            _ = InitializeJavaServiceAsync();
-            Breadcrumb("bootstrap: Java 服务后台初始化");
 
             LogWrapper.Info("Android", $"数据目录：{Paths.Data}");
         }
         catch (Exception exception)
         {
             RecordFatal("Bootstrap", exception);
-        }
-    }
-
-    private static async Task InitializeJavaServiceAsync()
-    {
-        try
-        {
-            await JavaService.EnsureStartedAsync();
-            AndroidJavaRuntimeProvider.RegisterInstalledRuntimes();
-            Breadcrumb("bootstrap: Java 服务已就绪");
-        }
-        catch (Exception exception)
-        {
-            RecordFatal("JavaService", exception);
         }
     }
 
