@@ -128,6 +128,20 @@ int wmcl_glfw_post_cursor(double x, double y)
     return enqueue((Event){ .x=x, .y=y, .action=WMCL_EVENT_CURSOR });
 }
 
+int wmcl_glfw_post_mouse_button(double x, double y, int button, int action)
+{
+    if (!window_exists) return 0;
+    GLFWwindow *w = (GLFWwindow *)&window;
+    if (window.cursor_mode != GLFW_CURSOR_DISABLED) {
+        window.cursor_x = x;
+        window.cursor_y = y;
+    }
+    if (window.cursor) window.cursor(w, window.cursor_x, window.cursor_y);
+    if (button == GLFW_MOUSE_BUTTON_LEFT) window.mouse_down = action;
+    if (window.mouse) window.mouse(w, button, action, 0);
+    return 1;
+}
+
 int wmcl_glfw_post_scroll(double x, double y)
 {
     return enqueue((Event){ .x=x, .y=y, .action=WMCL_EVENT_SCROLL });
@@ -265,6 +279,7 @@ void glfwMakeContextCurrent(GLFWwindow *w)
 GLFWwindow *glfwGetCurrentContext(void) { return current ? (GLFWwindow *)&window : NULL; }
 void glfwSwapBuffers(GLFWwindow *w)
 {
+    WMCL_LOGI("glfwSwapBuffers w=%p current=%d", (void *)w, current);
     if (!valid(w) || !current || !host.swap_buffers()) fail(GLFW_PLATFORM_ERROR, "WMCL EGL swap failed");
 }
 void glfwSwapInterval(int interval) { if (current && host.swap_interval) host.swap_interval(interval); }
@@ -440,6 +455,7 @@ int glfwGetKeyScancode(int key) { return key; }
 int glfwRawMouseMotionSupported(void) { return GLFW_FALSE; }
 void glfwSetInputMode(GLFWwindow *w, int key, int value) { if (valid(w) && key == GLFW_CURSOR) window.cursor_mode=value; }
 int glfwGetInputMode(GLFWwindow *w, int key) { return valid(w) && key == GLFW_CURSOR ? window.cursor_mode : 0; }
+int wmcl_glfw_get_cursor_mode(void) { return window.cursor_mode; }
 void glfwSetClipboardString(GLFWwindow *w, const char *value)
 {
     (void)w;
@@ -498,6 +514,15 @@ void glfwShowWindow(GLFWwindow *w) { (void)w; }
 void glfwHideWindow(GLFWwindow *w) { (void)w; }
 void glfwFocusWindow(GLFWwindow *w) { (void)w; }
 void glfwRequestWindowAttention(GLFWwindow *w) { (void)w; }
+
+void wmcl_glfw_resume(void)
+{
+    if (!window_exists) return;
+    GLFWwindow *w = (GLFWwindow *)&window;
+    window.focused = GLFW_TRUE;
+    if (window.focus) window.focus(w, GLFW_TRUE);
+    if (window.refresh) window.refresh(w);
+}
 GLFWcursor *glfwCreateCursor(const GLFWimage *image, int x, int y)
 { (void)image; (void)x; (void)y; unavailable(); return NULL; }
 GLFWcursor *glfwCreateStandardCursor(int shape) { (void)shape; unavailable(); return NULL; }

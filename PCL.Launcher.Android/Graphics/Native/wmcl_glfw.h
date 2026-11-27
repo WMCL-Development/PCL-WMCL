@@ -22,6 +22,8 @@ void wmcl_glfw_detach(void);
 
 /* Android producer calls, consumed by GLFW on the client thread. Zero means not queued. */
 int wmcl_glfw_post_touch(double x, double y, int action);
+int wmcl_glfw_post_mouse_button(double x, double y, int button, int action);
+void wmcl_glfw_resume(void);
 int wmcl_glfw_post_resize(int width, int height);
 void wmcl_glfw_request_close(void);
 

@@ -123,8 +123,9 @@ public class PclAndroidApplication : AvaloniaAndroidApplication<PclAndroidApp>
 
     public override void OnCreate()
     {
-        // Avalonia 的 Application.OnCreate 会初始化整套启动器 UI。JVM 进程只运行服务。
-        if (!AndroidJavaPaths.IsJvmProcess)
+        // The :game process hosts AndroidGameActivity + HotSpot only. Starting
+        // Avalonia there would duplicate the launcher UI and waste memory.
+        if (!AndroidJavaPaths.IsGameProcess)
             base.OnCreate();
     }
 

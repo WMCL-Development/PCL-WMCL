@@ -8,6 +8,7 @@ using PCL.Core.UI.Animation.Core;
 using PCL.Core.UI.Animation.Easings;
 using PCL.Navigation;
 using PCL.UI;
+using PCL.Views;
 using PCL.Views.Shell;
 
 namespace PCL.Android;
@@ -17,8 +18,14 @@ namespace PCL.Android;
 ///     （标题栏 / 左栏背景 / 左右栏宿主 / 浮动按钮 / 提示层 / 弹窗层），
 ///     窗口专属能力（最小化、关闭、拖动、背景层、缩放）在 Android 上不适用。
 /// </summary>
-public sealed class DesktopShell : UserControl
+public sealed class DesktopShell : UserControl, IFullScreenHost
 {
+    private readonly Panel _fullScreen = new()
+    {
+        IsVisible = false,
+        ZIndex = 100,
+        Background = new SolidColorBrush(Color.Parse("#FF1C222C"))
+    };
     private readonly ContentControl _leftHost = new()
     {
         HorizontalAlignment = HorizontalAlignment.Left,
@@ -34,6 +41,19 @@ public sealed class DesktopShell : UserControl
         IsHitTestVisible = false,
         BoxShadow = BoxShadows.Parse("4 0 6 0 #0A000000")
     };
+
+    public void ShowFullScreen(Control control)
+    {
+        _fullScreen.Children.Clear();
+        _fullScreen.Children.Add(control);
+        _fullScreen.IsVisible = true;
+    }
+
+    public void CloseFullScreen()
+    {
+        _fullScreen.IsVisible = false;
+        _fullScreen.Children.Clear();
+    }
 
     public DesktopShell()
     {
@@ -177,7 +197,7 @@ public sealed class DesktopShell : UserControl
         // 界面缩放：手机逻辑尺寸（如 914×411）比桌面基准（850×500）矮，
         // 按可用空间等比缩小内容，避免弹窗/页面被裁掉。
         var scaleHost = new LayoutTransformControl { Child = back };
-        Content = new Panel { Children = { scaleHost } };
+        Content = new Panel { Children = { scaleHost, _fullScreen } };
 
         ApplyUiScale(scaleHost);
 
