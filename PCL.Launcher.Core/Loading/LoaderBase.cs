@@ -169,12 +169,6 @@ public static partial class Loading
         public double ProgressWeight { get; set; } = 1d;
 
         /// <summary>
-        /// Number of files this loader stills needs, or -1 when the count is not tracked.
-        /// Used by the task-manager page for loaders that are not LoaderDownload instances.
-        /// </summary>
-        public int RemainingFiles { get; set; } = -1;
-
-        /// <summary>
         ///     若加载器出错，可提供给外部参考的异常。
         /// </summary>
         public Exception Error { get; set; }

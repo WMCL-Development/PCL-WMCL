@@ -27,36 +27,6 @@ public class JavaManager(
     private readonly SemaphoreSlim _scanLock = new(1, 1);
     private DateTime _lastScanTime = DateTime.MinValue;
 
-    /// <summary>Adds or replaces a platform-provided Java entry without parsing the binary.</summary>
-    public bool AddOrUpdate(JavaEntry entry)
-    {
-        ArgumentNullException.ThrowIfNull(entry);
-        var normalized = new JavaEntry
-        {
-            Installation = entry.Installation with
-            {
-                JavaFolder = _NormalizePath(entry.Installation.JavaFolder)
-            },
-            IsEnabled = entry.IsEnabled,
-            Source = entry.Source
-        };
-        var exePath = _NormalizePath(normalized.Installation.JavaExePath);
-        lock (_javaEntries)
-        {
-            // /data/data and /data/user/0 are the same path on Android; an older scan may
-            // already have registered the alias, so replace every equivalent key.
-            foreach (var key in _javaEntries.Keys
-                         .Where(key => string.Equals(_NormalizePath(key), exePath,
-                             StringComparison.OrdinalIgnoreCase))
-                         .ToList())
-                _javaEntries.Remove(key);
-            _javaEntries[exePath] = normalized;
-        }
-
-        SaveConfig();
-        return true;
-    }
-
     public void SaveConfig()
     {
         try
@@ -114,7 +84,7 @@ public class JavaManager(
                     }
                     else
                     {
-                        _javaEntries.Add(_NormalizePath(item.Installation.JavaExePath), item);
+                        _javaEntries.Add(item.Installation.JavaExePath, item);
                     }
             }
         }
@@ -193,70 +163,18 @@ public class JavaManager(
         lock (_javaEntries)
         {
             foreach (var entry in scannedEntries)
-                _javaEntries[_NormalizePath(entry.Installation.JavaExePath)] = entry;
+                _javaEntries[entry.Installation.JavaExePath] = entry;
         }
     }
 
     private Result<JavaInstallation, Exception> _ParseInstallation(string javaExePath)
     {
-        var parsed = parser.Parse(javaExePath);
-        if (parsed.IsFailure && _TryCreateAndroidInstallation(javaExePath) is { } android)
-            return Result<JavaInstallation, Exception>.Ok(android with
+        return parser
+            .Parse(javaExePath)
+            .Map(installation => installation with
             {
-                JavaFolder = _ResolveDirectoryPath(android.JavaFolder)
+                JavaFolder = _ResolveDirectoryPath(installation.JavaFolder)
             });
-
-        return parsed.Map(installation => installation with
-        {
-            JavaFolder = _ResolveDirectoryPath(installation.JavaFolder)
-        });
-    }
-
-    /// <summary>
-    /// Android's downloaded java launcher cannot run as a normal child process (its loader
-    /// dependencies only resolve inside the embedded JVM), so the POSIX parser's optional
-    /// probe can fail. The release file and install path still contain everything needed.
-    /// </summary>
-    private static JavaInstallation? _TryCreateAndroidInstallation(string javaExePath)
-    {
-        try
-        {
-            if (!ApplicationRuntime.IsInitialized
-                || ApplicationRuntime.Current.Platform.Kind != PlatformKind.Android)
-                return null;
-
-            var binFolder = Path.GetDirectoryName(Path.GetFullPath(javaExePath));
-            var home = binFolder is null ? null : Directory.GetParent(binFolder)?.FullName;
-            if (home is null)
-                return null;
-
-            var release = Path.Combine(home, "release");
-            if (!File.Exists(release))
-                return null;
-
-            var versionText = File.ReadLines(release)
-                .Select(line => line.Trim())
-                .FirstOrDefault(line => line.StartsWith("JAVA_VERSION=", StringComparison.Ordinal));
-            if (versionText is null)
-                return null;
-
-            versionText = versionText["JAVA_VERSION=".Length..].Trim().Trim('"');
-            var normalized = versionText.Split('+', '-')[0].Replace('_', '.');
-            if (!Version.TryParse(normalized, out var version))
-                return null;
-
-            return new JavaInstallation(
-                binFolder,
-                version,
-                JavaBrandType.OpenJDK,
-                MachineType.ARM64,
-                true,
-                !File.Exists(Path.Combine(binFolder, "javac")));
-        }
-        catch
-        {
-            return null;
-        }
     }
 
     private static bool _ShouldEnableByDefault(JavaInstallation inst)
@@ -275,12 +193,7 @@ public class JavaManager(
 
     public List<JavaEntry> GetSortedJavaList()
     {
-        var ret = _javaEntries.Values
-            .GroupBy(entry => _NormalizePath(entry.Installation.JavaExePath), StringComparer.OrdinalIgnoreCase)
-            .Select(group => group
-                .OrderByDescending(entry => entry.Installation.Brand == JavaBrandType.Unknown ? 0 : 1)
-                .First())
-            .ToList();
+        var ret = _javaEntries.Values.ToList();
         ret.Sort((a, b) =>
         {
             var versionCmp = a.Installation.Version.CompareTo(b.Installation.Version);
@@ -306,7 +219,7 @@ public class JavaManager(
 
     public bool Exist(string javaExePath)
     {
-        return _javaEntries.ContainsKey(_NormalizePath(javaExePath));
+        return _javaEntries.ContainsKey(javaExePath);
     }
 
     /// <summary>获取，如果没有就加入记录</summary>
@@ -422,18 +335,9 @@ public class JavaManager(
     // ===== 路径工具 =====
     private static string _NormalizePath(string path)
     {
-        var full = Path.GetFullPath(
-            path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-        if (ApplicationRuntime.IsInitialized
-            && ApplicationRuntime.Current.Platform.Kind == PlatformKind.Android)
-        {
-            const string legacyPrefix = "/data/data/";
-            const string currentPrefix = "/data/user/0/";
-            if (full.StartsWith(legacyPrefix, StringComparison.Ordinal))
-                full = currentPrefix + full[legacyPrefix.Length..];
-        }
-
-        return full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return Path
+            .GetFullPath(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
     }
 
     /// <summary>逐级解析路径中的目录软链，使 /usr/lib/jvm/jre-25-openjdk 这类目录软链与真实目录归一到同一个 JavaFolder。</summary>
@@ -458,7 +362,7 @@ public class JavaManager(
         {
             return Directory.ResolveLinkTarget(path, true)?.FullName;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return null;
         }

@@ -14,7 +14,6 @@ using PCL.Views.Pages.Log;
 using PCL.Views.Pages.Select;
 using PCL.Views.Pages.Setup;
 using PCL.Views.Pages.Speed;
-using PCL.Views.Pages.More;
 using PCL.Views.Pages.Tools;
 
 namespace PCL;
@@ -36,12 +35,6 @@ public static class LauncherServiceRegistration
         services.AddPlatformServices(kind);
         services.AddAvaloniaUi(kind);
         services.AddSingleton(applicationServices.Platform.Capabilities);
-
-        // Desktop JDK downloads use Eclipse Temurin: unlike Zulu or Microsoft OpenJDK it
-        // has real mainland mirrors and an API that pins version and SHA-256. Android
-        // replaces this registration with its own app-private JDK provider.
-        if (kind != PlatformKind.Android)
-            services.AddSingleton<IJavaRuntimeProvider, TemurinJavaRuntimeProvider>();
 
         services.AddSingleton<INavigationService>(_ => NavigationService.Instance);
         services.AddSingleton(_ => PageCatalog.Snapshot);
@@ -74,7 +67,6 @@ public static class LauncherServiceRegistration
         services.AddTransient<PageDownloadLeft>();
         services.AddTransient<PageSetupLeft>();
         services.AddTransient<PageToolsLeft>();
-        services.AddTransient<PageMoreLeft>();
         services.AddTransient<PageInstanceLeft>();
         services.AddTransient<PageInstanceSavesLeft>();
         services.AddTransient<PageSelectLeft>();

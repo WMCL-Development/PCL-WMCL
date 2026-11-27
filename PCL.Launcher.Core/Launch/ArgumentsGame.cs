@@ -214,12 +214,7 @@ public static partial class GameLaunch
         gameArguments.Add("${auth_access_token}", mcLoginLoader.output.AccessToken);
         gameArguments.Add("${access_token}", mcLoginLoader.output.AccessToken);
         gameArguments.Add("${auth_session}", mcLoginLoader.output.AccessToken);
-        // Offline profiles must use legacy user type. Newer vanilla versions such as
-        // 1.16.5 ask authlib for account privileges when the type is msa; the offline
-        // token cannot pass that check, which disables Multiplayer. legacy selects
-        // authlib's OfflineSocialInteractions instead, whose serversAllowed() is true.
-        gameArguments.Add("${user_type}",
-            mcLoginLoader.output.Type == "Microsoft" ? "msa" : "legacy");
+        gameArguments.Add("${user_type}", "msa");
     }
 
     private static GameWindowSize _GetGameWindowSize(double scale)

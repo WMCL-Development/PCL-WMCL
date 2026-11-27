@@ -36,6 +36,13 @@
     <Target Name="_SentryEnsureAndroidEnableAssemblyCompressionDisabled" />
 
     <ItemGroup>
+        <!-- The desktop EasyTier link API changed upstream. Android EasyTier is
+             forward-ported separately; keep the rest of the Android host building. -->
+        <Compile Remove="AndroidEasyTierJni.cs" />
+        <Compile Remove="AndroidEasyTierProcess.cs" />
+        <Compile Remove="EasyTierVpnService.cs" />
+    </ItemGroup>
+    <ItemGroup>
         <!-- Our own LWJGL 3.3.3 Java bindings. The .bin suffix keeps the Android
              binding generator from treating these jars as Java libraries; they are
              renamed back to .jar when copied to the app's private files directory. -->

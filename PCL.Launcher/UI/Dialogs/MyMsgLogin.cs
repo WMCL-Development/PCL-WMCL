@@ -88,7 +88,7 @@ public sealed class MyMsgLogin : MyMsgDialogBase
 
     private async Task CopyToClipboardAsync(string text)
     {
-        var clipboard = PCL.UI.ClipboardHelper.Service;
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
         if (clipboard is null)
             return;
         await clipboard.SetTextAsync(text);

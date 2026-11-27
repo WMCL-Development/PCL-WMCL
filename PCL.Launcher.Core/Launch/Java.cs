@@ -364,15 +364,6 @@ public static partial class GameLaunch
         Version maxVer,
         IReadOnlySet<int>? compatibleJavaMajorsSet)
     {
-        // Android keeps its downloaded JDKs outside the desktop scanner's roots. Its
-        // platform selector returns either an already installed runtime or a catalog
-        // entry that the JVM harness will install on demand.
-        if (GameLaunch.PlatformJavaSelector?.Invoke(minVer, maxVer, compatibleJavaMajorsSet) is { } platformJava)
-        {
-            McLaunchLog($"选择的平台 Java：{platformJava}");
-            return platformJava;
-        }
-
         return JavaRuntime.JavaSelect(
             "$$",
             minVer,

@@ -24,30 +24,16 @@ public static class EasyTierInstaller
     /// <summary>
     ///     按优先级返回依赖包下载地址。
     /// </summary>
-    /// <summary>WMCL 的 EasyTier 发布标签前缀，与 wmcl 分支的构建工作流保持一致。</summary>
-    private const string ReleaseTagPrefix = "wmcl-easytier-v";
-
     public static IReadOnlyList<string> GetDownloadUrls(string version, EasyTierPackage package)
     {
         var archiveName = package.GetArchiveName(version);
-        // 只从 WMCL 自己的 EasyTier fork release 下载，不再回退官方/PCL CE 的静态源。
-        var githubUrl =
-            $"https://github.com/wenxiangL521/EasyTier/releases/download/{ReleaseTagPrefix}{version}/{archiveName}";
         return
         [
-            githubUrl,
-            // GitHub 直连不通或速度低于阈值时，依次换这些前缀代理镜像。
-            $"https://ghfast.top/{githubUrl}",
-            $"https://gh-proxy.com/{githubUrl}",
-            $"https://ghproxy.net/{githubUrl}"
+            $"https://staticassets.naids.com/resources/pclce/static/easytier/{archiveName}",
+            $"https://s3.pysio.online/pcl2-ce/static/easytier/{archiveName}",
+            $"https://github.com/EasyTier/EasyTier/releases/download/v{version}/{archiveName}"
         ];
     }
-
-    /// <summary>低于该速度（字节/秒）视为“太慢”，自动切换到下一个下载源。</summary>
-    private const long MinimumDownloadSpeed = 100 * 1024;
-
-    /// <summary>开始测速前允许的宽限时间，避免刚建连就把源判死。</summary>
-    private static readonly TimeSpan _SpeedWarmup = TimeSpan.FromSeconds(4);
 
     /// <summary>
     ///     确保当前平台的 EasyTier 依赖已经安装；已安装时不会重复下载。
@@ -178,8 +164,7 @@ public static class EasyTierInstaller
                     FileShare.None,
                     81920,
                     true);
-                await _CopyWithSpeedCheckAsync(source, target, url, timeoutCts.Token)
-                    .ConfigureAwait(false);
+                await source.CopyToAsync(target, timeoutCts.Token).ConfigureAwait(false);
 
                 return;
             }
@@ -192,30 +177,6 @@ public static class EasyTierInstaller
             }
 
         throw new IOException("下载 EasyTier 依赖文件失败", lastError);
-    }
-
-    /// <summary>边下边测速：超过宽限期后平均速度低于阈值就中止，交给外层换源。</summary>
-    private static async Task _CopyWithSpeedCheckAsync(
-        Stream source,
-        Stream target,
-        string url,
-        CancellationToken cancellationToken)
-    {
-        var buffer = new byte[81920];
-        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-        long total = 0;
-        while (true)
-        {
-            var read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
-            if (read <= 0) break;
-            await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-            total += read;
-
-            var elapsed = stopwatch.Elapsed;
-            if (elapsed >= _SpeedWarmup && total / elapsed.TotalSeconds < MinimumDownloadSpeed)
-                throw new IOException(
-                    $"下载速度低于 100 KB/s，切换下载源：{url}（{total / 1024d / elapsed.TotalSeconds:0} KB/s）");
-        }
     }
 
     private static bool _RequiredFilesExist(string root, EasyTierPackage package)

@@ -5,6 +5,5 @@ public enum PlatformKind
 {
     Windows,
     Linux,
-    MacOs,
-    Android
+    MacOs
 }

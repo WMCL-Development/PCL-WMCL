@@ -3,7 +3,6 @@ using Avalonia.Media;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.Minecraft.Java;
-using PCL.Core.Platform;
 using PCL.Core.UI;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Hints;
@@ -29,26 +28,7 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
         PanScroll = PanBack;
 
         _loader = new Loading.LoaderTask<bool, List<JavaEntry>>("JavaPageLoader", LoadJavaList);
-        // 新增拆成「下载」与「导入」两项，点开同一个菜单选择。
-        MenuDownload = new MyMenuItem
-        {
-            SvgIcon = "lucide/download",
-            Header = Lang.Text("Setup.Java.Add.Download")
-        };
-        MenuDownload.Click += async (_, _) => await DownloadJavaAsync();
-        MenuImport = new MyMenuItem
-        {
-            SvgIcon = "lucide/package-plus",
-            Header = Lang.Text("Setup.Java.Add.Import")
-        };
-        MenuImport.Click += async (_, _) => await ImportJavaAsync();
-        BtnAdd.Click += (_, _) =>
-        {
-            var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
-            flyout.Items.Add(MenuDownload);
-            flyout.Items.Add(MenuImport);
-            flyout.ShowAt(BtnAdd);
-        };
+        BtnAdd.Click += async (_, _) => await AddJavaAsync();
 
         Loaded += (_, _) =>
         {
@@ -63,10 +43,6 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
                 _ => OnLoadFinished());
         };
     }
-
-    private MyMenuItem MenuDownload { get; }
-
-    private MyMenuItem MenuImport { get; }
 
     public PageSetupJavaViewModel ViewModel { get; }
 
@@ -236,217 +212,6 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
             btnEnableSwitch.SetLocalizedValue(
                 ToolTip.TipProperty,
                 isEnabled ? "Setup.Java.Disable" : "Setup.Java.Enable");
-        }
-    }
-
-    /// <summary>
-    /// Downloads a runtime. Android hosts its own feed, so it answers through
-    /// <see cref="IJavaRuntimeProvider" />; desktop keeps using the launcher's downloader,
-    /// which already falls back to a mirror when the official source fails or stalls.
-    /// </summary>
-    private async Task DownloadJavaAsync()
-    {
-        var provider = ApplicationRuntime.GetService<IJavaRuntimeProvider>();
-        if (provider is { IsAvailable: true } && provider.Options.Count > 0)
-        {
-            var choice = await DialogService.Instance.ShowAsync(new SelectDialogRequest
-            {
-                Title = Lang.Text("Setup.Java.Add.Download"),
-                Options = provider.Options.Select(text => new DialogOption { Text = text }).ToList(),
-                MultiSelect = true
-            });
-            if (choice.IsCanceled || choice.SelectedIndices is not { Count: > 0 } selected) return;
-            await DownloadProviderRuntimesAsync(provider, selected);
-            return;
-        }
-
-        var loader = JavaRuntime.GetJavaDownloadLoader();
-        loader.Start(null, true);
-        Loading.LoaderTaskbarAdd(loader);
-        try
-        {
-            loader.WaitForExit();
-        }
-        catch (Exception ex)
-        {
-            LauncherCommon.Log(ex, Lang.Text("Setup.Java.AddFailed"), LauncherLogLevel.Hint,
-                userSummary: Lang.Text("Setup.Java.AddFailed"));
-            HintService.Show(Hints.Error(Lang.Text("Setup.Java.AddFailed")));
-            return;
-        }
-        HintService.Show(Hints.Success(Lang.Text("Setup.Java.Added")));
-        _loader.Start(true, true);
-    }
-
-    /// <summary>
-    /// Imports a runtime the player already has: an archive gets unpacked first, and a
-    /// platform that can only handle archives is expected to reject executables here.
-    /// </summary>
-    private async Task ImportJavaAsync()
-    {
-        string path;
-        try
-        {
-            path = await SystemDialogs.SelectFileAsync(
-                Lang.Text("Setup.Java.SelectFile.Filter", JavaExecutableLayout.JavaExecutableName),
-                Lang.Text("Setup.Java.Add.Import"));
-        }
-        catch (Exception ex)
-        {
-            LauncherCommon.Log(ex, Lang.Text("Setup.Java.AddFailed"), LauncherLogLevel.Hint,
-                userSummary: Lang.Text("Setup.Java.AddFailed"));
-            return;
-        }
-        if (string.IsNullOrEmpty(path)) return;
-
-        var provider = ApplicationRuntime.GetService<IJavaRuntimeProvider>();
-        if (IsRuntimeArchive(path) && provider is { IsAvailable: true })
-        {
-            await RunRuntimeTaskAsync(
-                Lang.Text("Setup.Java.Task.Import"),
-                _ => provider.ImportArchiveAsync(path, CancellationToken.None));
-            return;
-        }
-
-        await AddAndReportAsync(path);
-    }
-
-    private static bool IsRuntimeArchive(string path) =>
-        path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
-        || path.EndsWith(".tar.xz", StringComparison.OrdinalIgnoreCase)
-        || path.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// Downloads one or more provider runtimes through the shared loader taskbar. Each
-    /// selected JDK is a separate step; the taskbar cancel button aborts the loader, whose
-    /// token is passed into the provider download so HTTP and unzip stop as well.
-    /// </summary>
-    private async Task DownloadProviderRuntimesAsync(
-        IJavaRuntimeProvider provider,
-        IReadOnlyList<int> selected)
-    {
-        var installed = new List<string>();
-        var combos = new List<Loading.LoaderCombo<object>>();
-        foreach (var option in selected)
-        {
-            var title = Lang.Text("Setup.Java.Task.Download") + " · " + provider.Options[option];
-            var task = new Loading.LoaderTask<int, int>(
-                title,
-                loader =>
-                {
-                    loader.DisplayNameFactory = () => provider.Options[option];
-                    var home = provider.InstallAsync(
-                            option,
-                            (stage, value) =>
-                            {
-                                _ = stage;
-                                // IsAborted compares Task.CurrentId and is only valid on
-                                // the loader's own worker thread; progress arrives from
-                                // async download continuations, where it would always be
-                                // true and every update would be ignored.
-                                loader.Progress = Math.Clamp(value, 0d, 1d);
-                            },
-                            loader.AbortedToken)
-                        .GetAwaiter().GetResult();
-                    lock (installed) installed.Add(home);
-                    loader.Progress = 1d;
-                })
-            {
-                ProgressWeight = 1d
-            };
-            var combo = new Loading.LoaderCombo<object>(title, [task])
-            {
-                RemainingFiles = 1
-            };
-            combos.Add(combo);
-            Loading.LoaderTaskbarAdd(combo);
-        }
-
-        BtnAdd.IsEnabled = false;
-        try
-        {
-            // Each selected JDK is its own top-level taskbar loader, so they download
-            // in parallel instead of one LoaderCombo running its children sequentially.
-            await Task.WhenAll(combos.Select(combo => combo.WaitForExitAsync()));
-            foreach (var combo in combos)
-                combo.RemainingFiles = 0;
-
-            foreach (var home in installed)
-            {
-                var javaExe = JavaExecutableLayout.GetJavaExePath(home);
-                if (provider.CreateEntry(javaExe) is { } entry)
-                {
-                    // Android cannot execute the downloaded java binary as a child
-                    // process, so its provider supplies the parsed entry directly.
-                    JavaRuntime.Javas.AddOrUpdate(entry);
-                    HintService.Show(Hints.Success(Lang.Text("Setup.Java.Added")));
-                }
-                else
-                {
-                    await AddAndReportAsync(javaExe);
-                }
-            }
-            _loader.Start(true, true);
-        }
-        catch (Exception ex) when (ex is OperationCanceledException or ThreadInterruptedException)
-        {
-            HintService.Show(Hints.Info(Lang.Text("Common.Status.Cancelled")));
-        }
-        catch (Exception ex)
-        {
-            LauncherCommon.Log(ex, Lang.Text("Setup.Java.AddFailed"), LauncherLogLevel.Hint,
-                userSummary: Lang.Text("Setup.Java.AddFailed"));
-            HintService.Show(Hints.Error(Lang.Text("Setup.Java.AddFailed")));
-        }
-        finally
-        {
-            foreach (var combo in combos)
-                combo.RemainingFiles = 0;
-            BtnAdd.IsEnabled = true;
-        }
-    }
-
-    private async Task RunRuntimeTaskAsync(string title, Func<Action<string, double>, Task<string>> work)
-    {
-        BtnAdd.IsEnabled = false;
-        try
-        {
-            HintService.Show(Hints.Info(title));
-            var javaHome = await work((stage, value) => { _ = stage; _ = value; });
-            await AddAndReportAsync(JavaExecutableLayout.GetJavaExePath(javaHome));
-        }
-        catch (Exception ex)
-        {
-            LauncherCommon.Log(ex, Lang.Text("Setup.Java.AddFailed"), LauncherLogLevel.Hint,
-                userSummary: Lang.Text("Setup.Java.AddFailed"));
-            HintService.Show(Hints.Error(Lang.Text("Setup.Java.AddFailed")));
-        }
-        finally
-        {
-            BtnAdd.IsEnabled = true;
-        }
-    }
-
-    private async Task AddAndReportAsync(string javaExePath)
-    {
-        if (!File.Exists(javaExePath))
-        {
-            HintService.Show(Hints.Error(Lang.Text("Setup.Java.AddFailed")));
-            return;
-        }
-        if (JavaRuntime.Javas.Exist(javaExePath))
-        {
-            HintService.Show(Hints.Info(Lang.Text("Setup.Java.AlreadyExists")));
-            return;
-        }
-        if (await ViewModel.AddJavaAsync(javaExePath))
-        {
-            HintService.Show(Hints.Success(Lang.Text("Setup.Java.Added")));
-            _loader.Start(true, true);
-        }
-        else
-        {
-            HintService.Show(Hints.Error(Lang.Text("Setup.Java.AddFailed")));
         }
     }
 

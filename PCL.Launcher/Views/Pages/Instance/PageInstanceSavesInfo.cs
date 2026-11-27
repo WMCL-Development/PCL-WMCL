@@ -243,7 +243,7 @@ public partial class PageInstanceSavesInfo : MyPageRight, IRefreshable
             return;
         try
         {
-            var clipboard = PCL.UI.ClipboardHelper.Service;
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
             if (clipboard is null)
                 return;
             await clipboard.SetTextAsync(text);

@@ -69,12 +69,6 @@ public static class LauncherPaths
 
     private static string _GetUserDataRoot()
     {
-        // Android's executable directory is /system/bin, which is read-only and holds no
-        // launcher data. Keep the data root inside the app's private storage, next to the
-        // default Minecraft folder resolved below.
-        if (OperatingSystem.IsAndroid())
-            return _WithTrailingSeparator(PCL.Core.App.Paths.Data);
-
         var dataDirectory = Environment.GetEnvironmentVariable("PCL_DATA_DIR");
         if (!string.IsNullOrWhiteSpace(dataDirectory))
             return _WithTrailingSeparator(Paths.ExpandUserPath(dataDirectory));
@@ -90,11 +84,6 @@ public static class LauncherPaths
 
     private static string _GetDefaultMinecraftDirectory()
     {
-        // Android 上可执行目录是 /system/bin（只读），默认游戏目录落到应用私有目录。
-        if (OperatingSystem.IsAndroid())
-            return Path.TrimEndingDirectorySeparator(
-                Path.Combine(PCL.Core.App.Paths.Data, "minecraft"));
-
         var minecraftDirectory = Environment.GetEnvironmentVariable("PCL_MINECRAFT_DIR");
         if (!string.IsNullOrWhiteSpace(minecraftDirectory))
             return Path.TrimEndingDirectorySeparator(

@@ -208,16 +208,13 @@ public static partial class JavaRuntime
 
             var url = info["url"]?.ToString()
                 ?? throw new Exception($"Java 运行时清单项 {file.Key} 缺少 url");
-            var sources = GameDownload.DlSourceOrder(
-                    [url],
-                    [url.Replace("piston-data.mojang.com", "bmclapi2.bangbang93.com")])
-                .ToList();
             results.Add(
                 new DownloadFile(
-                    sources,
+                    GameDownload.DlSourceOrder(
+                        [url],
+                        [url.Replace("piston-data.mojang.com", "bmclapi2.bangbang93.com")]),
                     filePath,
-                    checker,
-                    preferSlowFallback: sources.Count > 1));
+                    checker));
         }
 
         return results;

@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Threading;
+using System.Threading.Tasks;
 using PCL.Core.App.Region;
 using PCL.Core.Minecraft.Java;
 using PCL.Core.Minecraft.Java.Parser;
@@ -21,6 +23,8 @@ public sealed class AndroidJavaPlatformInfo : IJavaPlatformInfo
     public string JavaExecutableName => "java";
     public string? JavawExecutableName => null;
     public bool SupportsJavaw => false;
+    public bool SupportsJavaLaunchWrapper => false;
+    public string JstackExecutableName => "jstack";
 
     public IJavaParser CreateParser() => new PosixJavaParser();
 
@@ -183,6 +187,18 @@ public sealed class AndroidSystemFacts : ISystemFacts
         return new SystemMemoryInfo(total, available);
     }
 
+    public OperatingSystemInfo GetOperatingSystemInfo() => new(
+        "Android",
+        global::Android.OS.Build.VERSION.Release,
+        global::Android.OS.Build.Id,
+        "Linux",
+        Environment.OSVersion.VersionString);
+
+    public string? GetDeviceModel() =>
+        (global::Android.OS.Build.Manufacturer + " " + global::Android.OS.Build.Model).Trim();
+
+    public string? GetBiosVersion() => global::Android.OS.Build.Display;
+
     private static ulong ParseKb(string line)
     {
         var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -213,6 +229,8 @@ public sealed class AndroidHardwareInfo : IHardwareInfo
         return null;
     }
 
+    public int? GetPhysicalCoreCount() => Environment.ProcessorCount;
+
     public IReadOnlyList<HardwareInfo.GpuInfo> GetGpus() => [];
 }
 
@@ -225,32 +243,33 @@ public sealed class AndroidClipboardService : IClipboardService
             .GetSystemService(global::Android.Content.Context.ClipboardService)
             as global::Android.Content.ClipboardManager;
 
-    public string[]? GetFileDropList() => null;
+    public Task<string[]?> GetFileDropListAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<string[]?>(null);
 
-    public string? GetText()
+    public Task<string?> GetTextAsync(CancellationToken cancellationToken = default)
     {
         try
         {
             var manager = Manager;
-            if (manager is null || !manager.HasPrimaryClip) return null;
+            if (manager is null || !manager.HasPrimaryClip) return Task.FromResult<string?>(null);
 
             var clip = manager.PrimaryClip;
-            if (clip is null || clip.ItemCount == 0) return null;
+            if (clip is null || clip.ItemCount == 0) return Task.FromResult<string?>(null);
 
-            return clip.GetItemAt(0)?.Text;
+            return Task.FromResult(clip.GetItemAt(0)?.Text);
         }
         catch (Exception)
         {
-            return null;
+            return Task.FromResult<string?>(null);
         }
     }
 
-    public void SetText(string text)
+    public Task SetTextAsync(string text, CancellationToken cancellationToken = default)
     {
         try
         {
             var manager = Manager;
-            if (manager is null) return;
+            if (manager is null) return Task.CompletedTask;
 
             manager.PrimaryClip = global::Android.Content.ClipData.NewPlainText("PCL CE", text);
         }
@@ -258,41 +277,7 @@ public sealed class AndroidClipboardService : IClipboardService
         {
             // 忽略：剪贴板写入失败不应影响界面
         }
-    }
-}
-
-/// <summary>Android 通过 Intent 打开链接与文件。</summary>
-public sealed class AndroidShellLauncher : IShellLauncher
-{
-    private static bool IsHttpUrl(string path) =>
-        path.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-        || path.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
-
-    public void OpenPath(string path, string? workingDirectory = null, string? arguments = null)
-    {
-        // 很多调用点用 OpenPath 打开网页，Android 上要按链接处理
-        if (IsHttpUrl(path))
-        {
-            OpenUrl(path);
-            return;
-        }
-
-        var context = global::Android.App.Application.Context;
-        var uri = global::Android.Net.Uri.Parse("file://" + path)!;
-        var intent = new global::Android.Content.Intent(global::Android.Content.Intent.ActionView);
-        intent.SetDataAndType(uri, "*/*");
-        intent.AddFlags(global::Android.Content.ActivityFlags.GrantReadUriPermission);
-        intent.AddFlags(global::Android.Content.ActivityFlags.NewTask);
-        context.StartActivity(intent);
-    }
-
-    public void OpenUrl(string url)
-    {
-        var context = global::Android.App.Application.Context;
-        var intent = new global::Android.Content.Intent(
-            global::Android.Content.Intent.ActionView, global::Android.Net.Uri.Parse(url));
-        intent.AddFlags(global::Android.Content.ActivityFlags.NewTask);
-        context.StartActivity(intent);
+        return Task.CompletedTask;
     }
 }
 

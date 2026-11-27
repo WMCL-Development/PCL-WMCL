@@ -87,7 +87,7 @@ public partial class PageInstanceServer : MyPageRight, IRefreshable
         card.CopyRequested += server =>
             _ = ViewModel.CopyAddressAsync(
                 server.ViewModel,
-                PCL.UI.ClipboardHelper.Service);
+                TopLevel.GetTopLevel(this)?.Clipboard);
         card.RefreshRequested += server =>
             _ = ViewModel.RefreshServerAndPersistAsync(server.ViewModel);
         card.EditRequested += server => _ = EditServerAsync(server.ViewModel);

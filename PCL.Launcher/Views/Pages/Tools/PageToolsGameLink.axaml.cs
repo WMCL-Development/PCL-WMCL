@@ -13,8 +13,8 @@ using PCL.UI.Controls;
 namespace PCL.Views.Pages.Tools;
 
 /// <summary>
-///     联机大厅页：公告、协议、账号与 NAT/EasyTier 状态、世界发现及大厅生命周期。
-///     状态与后端交互由 <see cref="PageToolsGameLinkViewModel" /> 持有，本文件只负责控件事件与剪贴板。
+/// 联机大厅页：公告、协议、账号与 NAT/EasyTier 状态、世界发现及大厅生命周期。 状态与后端交互由
+/// <see cref="PageToolsGameLinkViewModel" /> 持有，本文件只负责控件事件与剪贴板。
 /// </summary>
 public partial class PageToolsGameLink : MyPageRight
 {
@@ -23,20 +23,6 @@ public partial class PageToolsGameLink : MyPageRight
     private const string ReportUrl = "https://qm.qq.com/q/zfml1KaPWS";
     private const string EasyTierUrl = "https://easytier.cn/";
     private const string PysioUrl = "https://pysio.online/";
-
-    private readonly MyButton _btnModeSwitch;
-    private readonly TextBlock _labMode;
-    private readonly PageToolsAstral _panAstral;
-    private readonly Grid _panLobby;
-    private readonly PageToolsTerracotta _panTerracotta;
-    private readonly ScrollViewer _panDirect;
-    private static int MethodToMode(string? method) => method?.ToLowerInvariant() switch
-    {
-        "astral" => 1,
-        "terracotta" => 2,
-        "easytier" => 3,
-        _ => 0
-    };
 
     private readonly MyButton _btnClearCode;
     private readonly MyButton _btnCreate;
@@ -76,16 +62,6 @@ public partial class PageToolsGameLink : MyPageRight
         _btnFinishCopy = this.FindControl<MyIconTextButton>("BtnFinishCopy")!;
         _btnFinishCopyIp = this.FindControl<MyIconTextButton>("BtnFinishCopyIp")!;
         _btnFinishExit = this.FindControl<MyIconTextButton>("BtnFinishExit")!;
-
-        _btnModeSwitch = this.FindControl<MyButton>("BtnModeSwitch")!;
-        _labMode = this.FindControl<TextBlock>("LabMode")!;
-        _panAstral = this.FindControl<PageToolsAstral>("PanAstral")!;
-        _panLobby = this.FindControl<Grid>("PanLobby")!;
-        _panTerracotta = this.FindControl<PageToolsTerracotta>("PanTerracotta")!;
-        _panDirect = this.FindControl<ScrollViewer>("PanDirect")!;
-        _btnModeSwitch.IsVisible = false;
-        _labMode.IsVisible = false;
-        ApplyConnectionMethod("lobby");
 
         Current = this;
         ViewModel.PlayerRows.CollectionChanged += (_, _) => RebuildPlayerList();
@@ -143,7 +119,6 @@ public partial class PageToolsGameLink : MyPageRight
             ViewModel.Reload();
         };
         Unloaded += (_, _) => ViewModel.Suspend();
-        PCL.Core.App.Localization.LocalizationService.LanguageChanged += OnLanguageChanged;
     }
 
     public static PageToolsGameLink? Current { get; private set; }
@@ -155,13 +130,17 @@ public partial class PageToolsGameLink : MyPageRight
         StackPlayerList.Children.Clear();
         foreach (var row in ViewModel.PlayerRows)
         {
-            var placeholder = new MyVirtualizingElement<MyListItem>(() => new MyListItem
+            var placeholder = new MyVirtualizingElement<MyListItem>(() =>
             {
-                Title = row.Name,
-                Info = row.Info,
-                SvgIcon = "lucide/user",
-                Type = MyListItem.CheckType.Clickable,
-                Command = row.ShowInfoCommand
+                var item = new MyListItem
+                {
+                    Title = row.Name,
+                    SvgIcon = "lucide/user",
+                    Type = MyListItem.CheckType.Clickable,
+                    Command = row.ShowInfoCommand
+                };
+                LocalizedText.Bind(item, MyListItem.InfoProperty, () => row.Info);
+                return item;
             })
             {
                 Height = 42d,
@@ -174,12 +153,6 @@ public partial class PageToolsGameLink : MyPageRight
     public void Reload()
     {
         ViewModel.Reload();
-    }
-
-    private void OnLanguageChanged()
-    {
-        ViewModel.RefreshLocalization();
-        UpdateLoadState();
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -271,7 +244,7 @@ public partial class PageToolsGameLink : MyPageRight
                         DialogButton.Create(
                             Lang.Text("Common.Action.Copy"),
                             () => _ = _CopyTextAsync(ip)),
-                        DialogButton.Create(Lang.Text("Tools.GameLink.CopyIp.Back"))),
+                        DialogButton.Create(Lang.Text("Tools.GameLink.CopyIp.Back")))
                 });
         }
         catch (Exception ex)
@@ -325,30 +298,5 @@ public partial class PageToolsGameLink : MyPageRight
             LogWrapper.Error(ex, "Link", "读取剪贴板失败");
             HintService.Show(Hints.Error(ex.Message));
         }
-    }
-
-    /// <summary>在「联机大厅」与「Astral 联机」之间切换，两套逻辑互不影响。</summary>
-    public override void OnNavigatedTo(PCL.Navigation.PageParameter? parameter)
-    {
-        ApplyConnectionMethod("lobby");
-        base.OnNavigatedTo(parameter);
-    }
-
-    /// <summary>按设置里的连接方式只显示对应面板。</summary>
-    private void ApplyConnectionMethod(string? method)
-    {
-        var mode = MethodToMode(method);
-        _panLobby.IsVisible = mode == 0;
-        _panAstral.IsVisible = mode == 1;
-        _panTerracotta.IsVisible = mode == 2;
-        _panDirect.IsVisible = mode == 3;
-
-        _labMode.Text = Lang.Text(mode switch
-        {
-            1 => "Tools.GameLink.Mode.Astral",
-            2 => "Tools.GameLink.Mode.Terracotta",
-            3 => "Tools.GameLink.Mode.Direct",
-            _ => "Tools.GameLink.Mode.Lobby"
-        });
     }
 }

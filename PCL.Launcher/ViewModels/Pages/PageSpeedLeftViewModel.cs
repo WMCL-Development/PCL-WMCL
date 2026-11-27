@@ -45,18 +45,9 @@ public partial class PageSpeedLeftViewModel : ViewModelBase
                 ? Lang.Number(1d, "P0")
                 : Lang.Number(rawPercent, "P2");
             SpeedText = $"{LauncherCommon.GetString(NetFacade.NetManager.Speed)}/s";
-            var fileRemain = NetFacade.NetManager.FileRemain;
-            if (fileRemain == 0)
-            {
-                var customRemain = tasks
-                    .Where(loader => loader.RemainingFiles > 0)
-                    .Sum(loader => loader.RemainingFiles);
-                if (customRemain > 0) fileRemain = customRemain;
-            }
-
-            FileText = fileRemain < 0
+            FileText = NetFacade.NetManager.FileRemain < 0
                 ? "0*"
-                : Lang.Number(fileRemain, "N0");
+                : Lang.Number(NetFacade.NetManager.FileRemain, "N0");
             ThreadText =
                 $"{Lang.Number(NetFacade.NetManager.ConnectionCount, "N0")} / {Lang.Number(NetFacade.NetTaskConnectionLimit, "N0")}";
         }
