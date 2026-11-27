@@ -89,6 +89,12 @@
         <AndroidNativeLibrary Include="NativeLibs/arm64-v8a/liblwjgl_tinyfd.so" Condition="Exists('NativeLibs/arm64-v8a/liblwjgl_tinyfd.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-arm64')" />
                 <AndroidNativeLibrary Include="NativeLibs/arm64-v8a/libfreetype.so" Condition="Exists('NativeLibs/arm64-v8a/libfreetype.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-arm64')" />
 <AndroidNativeLibrary Include="NativeLibs/arm64-v8a/libopenal.so" Condition="Exists('NativeLibs/arm64-v8a/libopenal.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-arm64')" />
+        <AndroidNativeLibrary Include="NativeLibs/x86_64/libwmcl_glfw.so" Condition="Exists('NativeLibs/x86_64/libwmcl_glfw.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-x64')" />
+        <AndroidNativeLibrary Include="NativeLibs/x86_64/libGL.so" Condition="Exists('NativeLibs/x86_64/libGL.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-x64')" />
+        <AndroidNativeLibrary Include="NativeLibs/x86_64/libSimpleFPEWrapper.so" Condition="Exists('NativeLibs/x86_64/libSimpleFPEWrapper.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-x64')" />
+        <AndroidNativeLibrary Include="NativeLibs/x86_64/libopenal.so" Condition="Exists('NativeLibs/x86_64/libopenal.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-x64')" />
+        <AndroidNativeLibrary Include="NativeLibs/x86_64/libSDL3.so" Condition="Exists('NativeLibs/x86_64/libSDL3.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-x64')" />
+        <AndroidNativeLibrary Include="NativeLibs/x86_64/libspirv-cross.so" Condition="Exists('NativeLibs/x86_64/libspirv-cross.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-x64')" />
     </ItemGroup>
     <ItemGroup>
         <AndroidJavaLibrary Include="JavaLibs/sdl-bridge.jar" />
