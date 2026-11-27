@@ -27,6 +27,34 @@ public class JavaManager(
     private readonly SemaphoreSlim _scanLock = new(1, 1);
     private DateTime _lastScanTime = DateTime.MinValue;
 
+    /// <summary>Adds or replaces a platform-provided Java entry without parsing the binary.</summary>
+    public bool AddOrUpdate(JavaEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        var normalized = new JavaEntry
+        {
+            Installation = entry.Installation with
+            {
+                JavaFolder = _NormalizePath(entry.Installation.JavaFolder)
+            },
+            IsEnabled = entry.IsEnabled,
+            Source = entry.Source
+        };
+        var exePath = _NormalizePath(normalized.Installation.JavaExePath);
+        lock (_javaEntries)
+        {
+            foreach (var key in _javaEntries.Keys
+                         .Where(key => string.Equals(_NormalizePath(key), exePath,
+                             StringComparison.OrdinalIgnoreCase))
+                         .ToList())
+                _javaEntries.Remove(key);
+            _javaEntries[exePath] = normalized;
+        }
+
+        SaveConfig();
+        return true;
+    }
+
     public void SaveConfig()
     {
         try

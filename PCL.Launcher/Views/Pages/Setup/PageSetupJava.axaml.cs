@@ -356,10 +356,7 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
             {
                 ProgressWeight = 1d
             };
-            var combo = new Loading.LoaderCombo<object>(title, [task])
-            {
-                RemainingFiles = 1
-            };
+            var combo = new Loading.LoaderCombo<object>(title, [task]);
             combos.Add(combo);
             Loading.LoaderTaskbarAdd(combo);
         }
@@ -370,8 +367,6 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
             // Each selected JDK is its own top-level taskbar loader, so they download
             // in parallel instead of one LoaderCombo running its children sequentially.
             await Task.WhenAll(combos.Select(combo => combo.WaitForExitAsync()));
-            foreach (var combo in combos)
-                combo.RemainingFiles = 0;
 
             foreach (var home in installed)
             {
@@ -402,8 +397,6 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
         }
         finally
         {
-            foreach (var combo in combos)
-                combo.RemainingFiles = 0;
             BtnAdd.IsEnabled = true;
         }
     }
