@@ -51,8 +51,7 @@ internal sealed class TemurinJavaRuntimeProvider : IJavaRuntimeProvider
             var download = new DownloadFile(
                 sources,
                 archivePath,
-                new FileChecker(actualSize: asset.Size, hash: asset.Sha256),
-                preferSlowFallback: true);
+                new FileChecker(actualSize: asset.Size, hash: asset.Sha256));
             progress("Downloading", 0);
             await DownloadWithProgressAsync(download, archivePath, asset.Size, progress, token)
                 .ConfigureAwait(false);
