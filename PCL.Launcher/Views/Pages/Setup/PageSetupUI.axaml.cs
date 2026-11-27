@@ -13,6 +13,7 @@ using PCL.Core.Platform;
 using PCL.Core.UI;
 using PCL.Core.UI.Background;
 using PCL.Core.UI.Hints;
+using PCL.Core.UI.Theme;
 using PCL.Core.Utils.Validate;
 using PCL.Navigation;
 using PCL.UI.Controls;
@@ -28,13 +29,8 @@ namespace PCL.Views.Pages.Setup;
 /// </summary>
 public partial class PageSetupUI : MyPageRight, ISetupResetPage
 {
-    private static readonly (string Tag, string Key)[] ThemeColorKeys =
-    [
-        (nameof(ColorTheme.SkyBlue), "Setup.Ui.Theme.Color.SkyBlue"),
-        (nameof(ColorTheme.CatBlue), "Setup.Ui.Theme.Color.CatBlue"),
-        (nameof(ColorTheme.DeathBlue), "Setup.Ui.Theme.Color.CrashBlue"),
-        (nameof(ColorTheme.HmclBlue), "Setup.Ui.Theme.Color.Hmcl")
-    ];
+    private static IReadOnlyList<ThemePresetInfo> ThemePresets =>
+        ThemePresetCatalog.Visible(Basics.IsAprilFool);
 
     private readonly BackgroundFfmpegSettings _FfmpegSettings;
     private readonly List<MyCheckBox> _hideChecks = [];
@@ -339,7 +335,7 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
 
     private void BuildThemeColorItems()
     {
-        var count = Basics.IsAprilFool ? ThemeColorKeys.Length : ThemeColorKeys.Length - 1;
+        var presets = ThemePresets;
         foreach (var combo in new[]
                  {
                      ComboLightColor,
@@ -347,12 +343,10 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
                  })
         {
             combo.Items.Clear();
-            for (var i = 0; i < count; i++)
+            foreach (var preset in presets)
             {
                 var item = new MyComboBoxItem();
-                item.SetLocalizedValue(
-                    ContentControl.ContentProperty,
-                    ThemeColorKeys[i].Key);
+                item.SetLocalizedValue(ContentControl.ContentProperty, preset.NameKey);
                 combo.Items.Add(item);
             }
         }

@@ -3359,6 +3359,10 @@
 
     <!-- Setup.Ui.Theme -->
 
+    <sys:String x:Key="Setup.Ui.Theme.Color.Mint">Mint</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Color.Amber">Amber</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Color.Rose">Rose</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Color.Violet">Violet</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Color.CatBlue">LTCat Blue</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Color.CrashBlue">Crash Blue</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Color.Hmcl">HMCL</sys:String>

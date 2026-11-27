@@ -3359,6 +3359,10 @@
 
     <!-- Setup.Ui.Theme -->
 
+    <sys:String x:Key="Setup.Ui.Theme.Color.Mint">薄荷绿</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Color.Amber">琥珀橙</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Color.Rose">玫瑰红</sys:String>
+    <sys:String x:Key="Setup.Ui.Theme.Color.Violet">紫罗兰</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Color.CatBlue">龙猫蓝</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Color.CrashBlue">死机蓝</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Color.Hmcl">HMCL</sys:String>
