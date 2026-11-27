@@ -31,6 +31,9 @@ public partial class MySkinViewModel : ViewModelBase
             ? Lang.Text("Common.State.Loading")
             : Lang.Text("Launch.Skin.Change.ToolTip");
 
+    /// <summary>完整皮肤纹理，供全屏 3D 预览使用。</summary>
+    [ObservableProperty] public partial Bitmap? SkinTexture { get; set; }
+
     [ObservableProperty] public partial CroppedBitmap? FaceImage { get; set; }
 
     [ObservableProperty] public partial CroppedBitmap? HatImage { get; set; }
@@ -132,6 +135,7 @@ public partial class MySkinViewModel : ViewModelBase
         {
             FaceImage = null;
             HatImage = null;
+            SkinTexture = null;
             IsLoading = false;
             return;
         }
@@ -170,6 +174,7 @@ public partial class MySkinViewModel : ViewModelBase
                     return;
                 FaceImage = face;
                 HatImage = hat;
+                SkinTexture = bitmap;
                 IsLoading = false;
             });
         }
@@ -182,6 +187,7 @@ public partial class MySkinViewModel : ViewModelBase
                     return;
                 FaceImage = null;
                 HatImage = null;
+                SkinTexture = null;
                 IsLoading = false;
             });
         }

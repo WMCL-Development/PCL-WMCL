@@ -1,6 +1,9 @@
 using System.ComponentModel;
 using Avalonia.Controls;
+using Avalonia.Input;
+using PCL.Core.App.Localization;
 using PCL.UI.Controls;
+using PCL.UI.Controls.Skin;
 
 namespace PCL.Views.Pages.Launch;
 
@@ -41,6 +44,7 @@ public partial class PageLoginProfileSkin : LoginPageBase
         ContextMenuHelper.Attach(_btnEdit, () => _btnEdit.ContextMenu);
         _btnSelect.Click += (_, _) => ViewModel.SelectProfileCommand.Execute(null);
         _skin.CapeRequested += (_, _) => ViewModel.ChangeCapeCommand.Execute(null);
+        _skin.Click += (_, _) => ShowSkinPreview();
 
         PointerEntered += (_, _) => AnimationService.Run(
             new OpacityAnimation(_panButtons, 1d - _panButtons.Opacity, 120),
@@ -54,6 +58,35 @@ public partial class PageLoginProfileSkin : LoginPageBase
     }
 
     public PageLoginProfileSkinViewModel ViewModel { get; } = new();
+
+    private async void ShowSkinPreview()
+    {
+        if (_skin.ViewModel.SkinTexture is not { } texture) return;
+
+        var preview = new SkinModelPreview
+        {
+            Skin = texture,
+            Variant = SkinModelDetector.Detect(texture),
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch
+        };
+        var window = new Window
+        {
+            Title = Lang.Text("Launch.Account.ProfileSkin.SkinsAndCapes"),
+            Width = 760,
+            Height = 800,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = preview
+        };
+        window.KeyDown += (_, args) =>
+        {
+            if (args.Key == Key.Escape) window.Close();
+        };
+        if (TopLevel.GetTopLevel(this) is Window owner)
+            await window.ShowDialog(owner);
+        else
+            window.Show();
+    }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
