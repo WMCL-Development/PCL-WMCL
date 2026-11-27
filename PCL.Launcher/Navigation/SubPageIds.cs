@@ -50,6 +50,7 @@ public static class SubPageIds
     public static readonly SubPageId SetupLaunch = new(PageIds.Setup, "SetupLaunch");
     public static readonly SubPageId SetupUi = new(PageIds.Setup, "SetupUi");
     public static readonly SubPageId SetupGameManage = new(PageIds.Setup, "SetupGameManage");
+    public static readonly SubPageId SetupControls = new(PageIds.Setup, "SetupControls");
     public static readonly SubPageId SetupLink = new(PageIds.Setup, "SetupLink");
     public static readonly SubPageId SetupAbout = new(PageIds.Setup, "SetupAbout");
     public static readonly SubPageId SetupLog = new(PageIds.Setup, "SetupLog");
