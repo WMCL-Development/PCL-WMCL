@@ -3476,6 +3476,9 @@
     <sys:String x:Key="Tools.Left.Lobby">大厅</sys:String>
     <sys:String x:Key="Tools.Left.Multiplayer">联机</sys:String>
     <sys:String x:Key="Tools.Left.Utilities">奇妙小工具</sys:String>
+    <sys:String x:Key="More.Left.Help">帮助</sys:String>
+    <sys:String x:Key="More.Help.Open">打开帮助视频</sys:String>
+    <sys:String x:Key="More.Help.Description">这里提供启动器的使用帮助与功能说明。</sys:String>
     <sys:String x:Key="More.Left.Toolbox">工具箱</sys:String>
     <sys:String x:Key="More.Left.About">关于</sys:String>
     <sys:String x:Key="More.Left.Feedback">反馈</sys:String>

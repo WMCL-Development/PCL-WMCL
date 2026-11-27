@@ -1,0 +1,18 @@
+<ui:MyPageRight xmlns="https://github.com/avaloniaui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="using:PCL.UI.Controls"
+                xmlns:loc="using:PCL.Core.UI"
+                x:Class="PCL.Views.Pages.More.PageMoreHelp">
+    <ui:MyScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="25" Spacing="12">
+            <ui:MyCard Title="{loc:Loc More.Left.Help}">
+                <StackPanel Margin="25,20" Spacing="12">
+                    <TextBlock Text="{loc:Loc More.Help.Description}" TextWrapping="Wrap" />
+                    <ui:MyButton x:Name="BtnOpen"
+                                HorizontalAlignment="Left"
+                                Text="{loc:Loc More.Help.Open}" />
+                </StackPanel>
+            </ui:MyCard>
+        </StackPanel>
+    </ui:MyScrollViewer>
+</ui:MyPageRight>

@@ -3407,6 +3407,9 @@
     <sys:String x:Key="Tools.Left.Lobby">Lobby</sys:String>
     <sys:String x:Key="Tools.Left.Multiplayer">Multiplayer</sys:String>
     <sys:String x:Key="Tools.Left.Utilities">Utilities</sys:String>
+    <sys:String x:Key="More.Left.Help">Help</sys:String>
+    <sys:String x:Key="More.Help.Open">Open help video</sys:String>
+    <sys:String x:Key="More.Help.Description">Usage help and feature guides for the launcher.</sys:String>
     <sys:String x:Key="More.Left.Toolbox">Toolbox</sys:String>
     <sys:String x:Key="More.Left.About">About</sys:String>
     <sys:String x:Key="More.Left.Feedback">Feedback</sys:String>
