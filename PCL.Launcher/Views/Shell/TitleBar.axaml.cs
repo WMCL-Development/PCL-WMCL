@@ -308,7 +308,10 @@ public partial class TitleBar : UserControl
 
         var tabs = PageCatalog.MainTabs
             .Where(tab => tab.IsVisible?.Invoke() ?? true)
-            .OrderBy(tab => tab.Order);
+            .OrderBy(tab => tab.Order)
+            .ToList();
+        // 五页导航比原来的四页更宽，窄屏时收紧标签间距，避免挤占右侧窗口按钮。
+        var compact = tabs.Count >= 5;
         foreach (var descriptor in tabs)
         {
             var button = new MyRadioButton
@@ -317,8 +320,8 @@ public partial class TitleBar : UserControl
                 LogoScale = descriptor.LogoScale,
                 ColorType = MyRadioButton.ColorState.White,
                 UseExternalSelectionIndicator = true,
-                Padding = new Thickness(2d, 0d),
-                Margin = new Thickness(5d, 0d),
+                Padding = new Thickness(compact ? 1d : 2d, 0d),
+                Margin = new Thickness(compact ? 3d : 5d, 0d),
                 CheckCommandParameter = descriptor.Id
             };
             button.SetLocalizedValue(MyRadioButton.TextProperty, descriptor.TitleKey);
