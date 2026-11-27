@@ -6,10 +6,19 @@ namespace PCL.Platform;
 /// <summary>按平台注册 OS 原生服务。</summary>
 public static class PlatformServiceRegistration
 {
+    /// <summary>Allows a host platform to provide the complete native service set.</summary>
+    public static Action<IServiceCollection>? CustomRegistration { get; set; }
+
     public static IServiceCollection AddPlatformServices(
         this IServiceCollection services,
         PlatformKind kind)
     {
+        if (kind == PlatformKind.Android)
+        {
+            CustomRegistration?.Invoke(services);
+            return services;
+        }
+
         services.AddSingleton<IExternalCommandRunner, ExternalCommandRunner>();
         services.AddSingleton<IElevationService, PlatformElevationService>();
         services.AddSingleton<IProcessLauncher, PlatformProcessLauncher>();

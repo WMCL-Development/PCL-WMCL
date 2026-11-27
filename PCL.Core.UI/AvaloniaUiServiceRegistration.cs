@@ -6,10 +6,18 @@ namespace PCL.Core.UI;
 /// <summary>Avalonia UI 服务注册。</summary>
 public static class AvaloniaUiServiceRegistration
 {
+    public static Action<IServiceCollection>? CustomRegistration { get; set; }
+
     public static IServiceCollection AddAvaloniaUi(
         this IServiceCollection services,
         PlatformKind kind)
     {
+        if (kind == PlatformKind.Android)
+        {
+            CustomRegistration?.Invoke(services);
+            return services;
+        }
+
         services.AddSingleton<IUiDispatcher, AvaloniaUiDispatcher>();
         services.AddSingleton<IClipboardService, ClipboardService>();
         services.AddSingleton<IFileDialogService>(provider => kind switch

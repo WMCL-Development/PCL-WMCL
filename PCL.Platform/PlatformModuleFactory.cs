@@ -24,6 +24,11 @@ public static class PlatformModuleFactory
                 Kind = PlatformKind.MacOs,
                 Capabilities = PlatformCapabilities.MacOs
             },
+            PlatformKind.Android => new PlatformModule
+            {
+                Kind = PlatformKind.Android,
+                Capabilities = PlatformCapabilities.Android
+            },
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "不支持的平台")
         };
     }

@@ -27,6 +27,17 @@ public sealed record PlatformCapabilities : IPlatformCapabilities
         SupportsTitleBarStyleSelection = false
     };
 
+    public static PlatformCapabilities Android { get; } = new()
+    {
+        SupportsBundledLauncher = false,
+        SupportsShortcutIcon = false,
+        NativeLibraryExtensions = [".so"],
+        SupportsWindowsStoreDependencies = false,
+        SuppressAltMenu = false,
+        SupportsDisplayProtocolSelection = false,
+        SupportsTitleBarStyleSelection = false
+    };
+
     public static PlatformCapabilities MacOs { get; } = new()
     {
         SupportsBundledLauncher = false,
