@@ -37,11 +37,11 @@ public enum ColorTheme
     SkyBlue = 0,
     CatBlue = 1,
     DeathBlue = 2,
-    Mint = 3,
-    Amber = 4,
-    Rose = 5,
-    Violet = 6,
-    HmclBlue = 7
+    HmclBlue = 3,
+    Mint = 4,
+    Amber = 5,
+    Rose = 6,
+    Violet = 7
 }
 
 /// <summary>

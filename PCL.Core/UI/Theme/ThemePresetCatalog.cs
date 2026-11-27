@@ -37,6 +37,23 @@ public static class ThemePresetCatalog
     public static IReadOnlyList<ThemePresetInfo> Visible(bool isAprilFool) =>
         All.Where(preset => isAprilFool || !preset.AprilFoolOnly).ToList();
 
+    /// <summary>当前可见列表中的下标；未知值退回 1（龙猫蓝）。</summary>
+    public static int IndexOf(ColorTheme value, bool isAprilFool)
+    {
+        var visible = Visible(isAprilFool);
+        for (var index = 0; index < visible.Count; index++)
+            if (visible[index].Value == value) return index;
+        return visible.Count > 1 ? 1 : 0;
+    }
+
+    /// <summary>当前可见列表中指定下标的预设；越界退回龙猫蓝或第一个。</summary>
+    public static ThemePresetInfo At(int index, bool isAprilFool)
+    {
+        var visible = Visible(isAprilFool);
+        if (index >= 0 && index < visible.Count) return visible[index];
+        return visible.Count > 1 ? visible[1] : visible[0];
+    }
+
     /// <summary>按枚举值查预设；找不到返回 null。</summary>
     public static ThemePresetInfo? Find(ColorTheme value) =>
         All.FirstOrDefault(preset => preset.Value == value);

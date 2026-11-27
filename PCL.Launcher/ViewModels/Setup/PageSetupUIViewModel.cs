@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.UI.Dialogs;
+using PCL.Core.UI.Theme;
 using PCL.Core.ViewModel;
 
 namespace PCL;
@@ -90,13 +91,15 @@ public partial class PageSetupUIViewModel : ViewModelBase
     partial void OnLightColorSelectedIndexChanged(int value)
     {
         if (!_reloading && value >= 0)
-            Config.Preference.Theme.LightColor = (ColorTheme)value;
+            Config.Preference.Theme.LightColor =
+                ThemePresetCatalog.At(value, Basics.IsAprilFool).Value;
     }
 
     partial void OnDarkColorSelectedIndexChanged(int value)
     {
         if (!_reloading && value >= 0)
-            Config.Preference.Theme.DarkColor = (ColorTheme)value;
+            Config.Preference.Theme.DarkColor =
+                ThemePresetCatalog.At(value, Basics.IsAprilFool).Value;
     }
 
     partial void OnBackgroundSuitSelectedIndexChanged(int value)
@@ -151,8 +154,10 @@ public partial class PageSetupUIViewModel : ViewModelBase
             var colorMax = Math.Max(0, themeColorCount - 1);
             LauncherOpacity = theme.WindowOpacity;
             DarkModeSelectedIndex = Math.Clamp((int)theme.ColorMode, 0, 2);
-            LightColorSelectedIndex = Math.Clamp((int)theme.LightColor, 0, colorMax);
-            DarkColorSelectedIndex = Math.Clamp((int)theme.DarkColor, 0, colorMax);
+            LightColorSelectedIndex = Math.Clamp(
+                ThemePresetCatalog.IndexOf(theme.LightColor, Basics.IsAprilFool), 0, colorMax);
+            DarkColorSelectedIndex = Math.Clamp(
+                ThemePresetCatalog.IndexOf(theme.DarkColor, Basics.IsAprilFool), 0, colorMax);
             
             BlurRadius = Config.Preference.Blur.Radius;
 
