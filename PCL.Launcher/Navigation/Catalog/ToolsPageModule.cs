@@ -37,7 +37,7 @@ public sealed class ToolsPageModule : IPageModule
             PageIds.Tools,
             "Tools.Left.Lobby",
             "lucide/wrench",
-            MainTab.Tools,
+            MainTab.More,
             150d,
             SubPageIds.ToolsGameLink,
             [
@@ -51,11 +51,11 @@ public sealed class ToolsPageModule : IPageModule
     public IReadOnlyList<MainTabDescriptor> MainTabs { get; } =
     [
         new(
-            MainTab.Tools,
+            MainTab.More,
             PageIds.Tools,
-            "Main.Tab.Tools",
-            "lucide/wrench",
-            3)
+            "Main.Tab.More",
+            "lucide/ellipsis",
+            4)
         {
             IsVisible = () => HiddenFeatureState.ForceShow
                 || !Config.Preference.Hide.PageTools

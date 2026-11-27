@@ -17,6 +17,7 @@ public static class PageIds
     public static readonly PageId Launch = new("Launch");
     public static readonly PageId Download = new("Download");
     public static readonly PageId Tools = new("Tools");
+    public static readonly PageId Link = new("Link");
     public static readonly PageId Setup = new("Setup");
     public static readonly PageId InstanceSelect = new("InstanceSelect");
     public static readonly PageId TaskManager = new("TaskManager");

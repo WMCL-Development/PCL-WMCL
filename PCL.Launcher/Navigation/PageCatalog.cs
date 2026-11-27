@@ -11,6 +11,7 @@ public static class PageCatalog
             new LaunchPageModule(),
             new DownloadPageModule(),
             new SetupPageModule(),
+            new LinkPageModule(),
             new ToolsPageModule(),
             new InstancePageModule(),
             new ShellPageModule()
