@@ -130,38 +130,62 @@ internal sealed class JavaRuntimeInstaller
         IProgress<JavaInstallProgress>? progress, CancellationToken cancellationToken,
         IReadOnlyList<Uri>? sources)
     {
-        var uris = (sources is { Count: > 0 } ? sources : [package.ArchiveUri])
-            .Select(uri => uri.AbsoluteUri)
-            .ToList();
-        var download = new PCL.Network.DownloadFile(
-            uris,
-            archive,
-            new FileChecker(actualSize: package.ArchiveSize, hash: package.Sha256));
-
+        var uris = sources is { Count: > 0 } ? sources : [package.ArchiveUri];
         progress?.Report(new(JavaInstallStage.Downloading));
-        var downloadTask = PCL.Network.FileDownloader.DownloadAsync(
-            download.Urls,
-            archive,
-            cancellationToken: cancellationToken,
-            trackedFile: download);
 
-        var lastBytes = -1L;
-        while (!downloadTask.IsCompleted)
+        Exception? lastError = null;
+        foreach (var uri in uris)
         {
-            await Task.WhenAny(downloadTask, Task.Delay(250, cancellationToken)).ConfigureAwait(false);
-            if (downloadTask.IsCompleted) break;
+            try
+            {
+                using var response = await _client.GetAsync(
+                    uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                    .ConfigureAwait(false);
+                response.EnsureSuccessStatusCode();
 
-            // FileDownloader feeds the shared speed counter used by the task-manager page.
-            var bytes = download.DownloadedBytes;
-            if (bytes == lastBytes) continue;
-            lastBytes = bytes;
-            LauncherCommon.Log($"[JDK] download progress {bytes}/{package.ArchiveSize}", LauncherLogLevel.Developer);
-            progress?.Report(new(JavaInstallStage.Downloading, bytes));
+                var declaredLength = response.Content.Headers.ContentLength;
+                await using var source = await response.Content
+                    .ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+                await using var destination = File.Create(archive);
+                var buffer = new byte[81920];
+                long total = 0;
+                int read;
+                while ((read = await source.ReadAsync(buffer, cancellationToken)
+                           .ConfigureAwait(false)) > 0)
+                {
+                    await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken)
+                        .ConfigureAwait(false);
+                    total += read;
+                    progress?.Report(new(JavaInstallStage.Downloading, total));
+                }
+
+                if (declaredLength is { } expected && total != expected)
+                    throw new InvalidDataException(
+                        $"下载内容长度不一致：期望 {expected}，实际 {total}");
+
+                lastError = null;
+                break;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (InvalidDataException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                lastError = ex;
+            }
         }
 
-        await downloadTask.ConfigureAwait(false);
+        if (lastError is not null)
+            throw new IOException("下载失败：" + archive, lastError);
+
         progress?.Report(new(JavaInstallStage.Verifying));
-        if (download.Check?.Check(archive) is { } checkError)
+        var checker = new FileChecker(actualSize: package.ArchiveSize, hash: package.Sha256);
+        if (checker.Check(archive) is { } checkError)
             throw new InvalidDataException($"JDK 安装包的大小或 SHA-256 校验失败：{checkError}");
     }
 

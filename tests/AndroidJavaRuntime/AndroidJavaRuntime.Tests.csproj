@@ -36,5 +36,7 @@
     </ItemGroup>
     <ItemGroup>
         <None Include="Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
+        <EmbeddedResource Include="..\..\PCL.Launcher\Resources\metadata.json"
+                          LogicalName="PCL.metadata.json" />
     </ItemGroup>
 </Project>
