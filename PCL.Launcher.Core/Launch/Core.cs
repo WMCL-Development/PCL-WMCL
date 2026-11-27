@@ -488,6 +488,9 @@ public static partial class GameLaunch
 
     private static List<Loading.LoaderBase> _CreateProcessLoaders()
     {
+        if (PlatformLaunchLoaders?.Invoke() is { Count: > 0 } platformLoaders)
+            return platformLoaders;
+
         return
         [
             new Loading.LoaderTask<List<Libraries.McLibToken>, int>(

@@ -243,6 +243,27 @@ public static partial class GameLaunch
         McLaunchLog("Minecraft 启动参数：");
         McLaunchLog(finalArguments);
         _mcLaunchArgument = finalArguments;
+        _BuildLaunchPlan(mc, finalArguments);
+    }
+
+    /// <summary>Split the fully expanded command line into a plan for platform-owned launch tails.</summary>
+    private static void _BuildLaunchPlan(McInstance mc, string arguments)
+    {
+        var mainClass = mc.JsonObject["mainClass"]?.ToString();
+        if (string.IsNullOrWhiteSpace(mainClass)) return;
+
+        var tokens = JavaLaunchPlan.TokenizeLegacy(arguments);
+        var mainIndex = tokens.IndexOf(mainClass);
+        if (mainIndex < 0) return;
+
+        var jvm = tokens.Take(mainIndex).ToList();
+        var game = tokens.Skip(mainIndex + 1).ToList();
+        CurrentLaunchPlan = new JavaLaunchPlan(
+            jvm,
+            mainClass,
+            game,
+            mc.PathIndie,
+            PlatformNativesFolder?.Invoke());
     }
 
     private static string _CollectJvmArguments(McInstance mc)
