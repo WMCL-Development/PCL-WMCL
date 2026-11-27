@@ -3,7 +3,9 @@ using Android.Content;
 using Android.Content.PM;
 using Android.Graphics;
 using Android.OS;
+using Android.Text;
 using Android.Views;
+using Android.Views.InputMethods;
 using Android.Widget;
 using OperationCanceledException = System.OperationCanceledException;
 
@@ -15,40 +17,106 @@ namespace PCL.Android;
 /// same one the former graphics probe used; only the probe status UI has been replaced.
 /// </summary>
 [Activity(Exported = false, Theme = "@android:style/Theme.DeviceDefault.NoActionBar",
+    Process = AndroidJavaPaths.GameProcess,
     ScreenOrientation = ScreenOrientation.SensorLandscape,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode)]
 public sealed class AndroidGameActivity : Activity
 {
     private AndroidGameRequest? _request;
-    private GameSurfaceView? _view;
+    private GameTextureView? _view;
+    private GameSurfaceView? _sdlView;
+
+    private View? GameView => (View?)_sdlView ?? _view;
+    private Surface? GameSurface => _sdlView?.GameSurface ?? _view?.GameSurface;
+    private bool IsSdl => _request?.Plan.MainClass == "pcl.sdl.PclMain";
+    private ControlOverlay? _controls;
     private TextView? _status;
-    private LinearLayout? _controls;
-    private SurfaceCallback? _callback;
     private CancellationTokenSource? _run;
-    private AndroidLwjglWindow? _window;
+    private AndroidGameInput? _window;
+    private GameInputRouter? _inputRouter;
+    private GameSurfaceHost? _surfaceHost;
     private bool _resumed;
     private bool _surfaceReady;
     private bool _completed;
     private int _surfaceWidth;
     private int _surfaceHeight;
+    private int _inputWidth;
+    private int _inputHeight;
+    private EditText? _imeInput;
+    private bool _imeVisible;
+    private bool _imeSuppress;
+    private string _imePrevious = "";
 
     protected override void OnCreate(Bundle? state)
     {
         base.OnCreate(state);
-        _request = AndroidGameHost.TakePending();
-        if (_request is null || AndroidJavaPaths.IsJvmProcess)
+        _request = AndroidGameHost.RequestFromIntent(Intent);
+        if (_request is null)
         {
             Finish();
             return;
         }
+        var displayMetrics = Resources?.DisplayMetrics;
+        Patch164Resolution(_request.Plan.WorkingDirectory,
+            displayMetrics?.WidthPixels ?? 3200, displayMetrics?.HeightPixels ?? 1440);
+
 
         Window?.AddFlags(WindowManagerFlags.Fullscreen | WindowManagerFlags.KeepScreenOn);
+        _surfaceHost = new GameSurfaceHost(
+            (surface, width, height) =>
+            {
+                if (_window is null)
+                {
+                    TryStart();
+                    return;
+                }
+                _window.ReplaceSurface(surface);
+                _window.Resize(width, height);
+                _window.Resume();
+            },
+            () => _window?.ReplaceSurface(null),
+            (surface, width, height) => AndroidSdlBridge.UpdateSurface(surface, width, height),
+            AndroidSdlBridge.DetachSurface);
         var root = new FrameLayout(this);
         root.SetBackgroundColor(Color.Black);
-        _view = new GameSurfaceView(this, OnTouch, OnMove, OnScroll, OnDown);
-        _callback = new SurfaceCallback(this);
-        _view.Holder?.AddCallback(_callback);
-        root.AddView(_view, new FrameLayout.LayoutParams(
+        _sdlView = new GameSurfaceView(this);
+        _sdlView.SurfaceReady += OnGameSurfaceReady;
+        _sdlView.SurfaceSizeChanged += OnGameSurfaceSizeChanged;
+        _sdlView.SurfaceGone += OnGameSurfaceGone;
+        root.AddView(_sdlView, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
+
+        _controls = new ControlOverlay(this);
+        _controls.KeyEvent += (key, pressed) =>
+        {
+            var glfw = MapFclToGlfw(key);
+            if (glfw == 0) return;
+            _inputRouter?.Key(glfw, MapGlfwToAndroidKey(glfw), pressed);
+        };
+        _controls.MouseEvent += (button, x, y, pressed) =>
+        {
+            _inputRouter?.MouseButton(button, x, y, pressed);
+        };
+        _controls.PointerEvent += (x, y, dx, dy) =>
+        {
+            _inputRouter?.Pointer(x, y, dx, dy);
+        };
+        _controls.ScrollEvent += delta =>
+        {
+            _inputRouter?.Scroll(delta);
+        };
+        _controls.GameDown += OnDown;
+        _controls.GameMove += OnMove;
+        _controls.GameTouch += OnTouch;
+        _controls.GameUp += OnUp;
+        _controls.ImportRequested += RequestLayoutImport;
+        _controls.InputRequested += ToggleIme;
+        _controls.TextEvent += text =>
+        {
+            foreach (var character in text)
+                _window?.PushChar(character);
+        };
+        root.AddView(_controls, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
 
         _status = new TextView(this)
@@ -66,7 +134,25 @@ public sealed class AndroidGameActivity : Activity
             Gravity = GravityFlags.Center
         };
         root.AddView(_status, statusParams);
-        AddVirtualControls(root);
+
+        _imeInput = new EditText(this)
+        {
+            Alpha = 0.01f,
+            Background = null,
+            Focusable = true,
+            FocusableInTouchMode = true,
+            ShowSoftInputOnFocus = true
+        };
+        _imeInput.SetTextColor(Color.Transparent);
+        _imeInput.SetSingleLine(true);
+        _imeInput.InputType = InputTypes.ClassText | InputTypes.TextFlagNoSuggestions;
+        _imeInput.ImeOptions = ImeAction.None;
+        _imeInput.TextChanged += (_, _) => { };
+        _imeInput.AddTextChangedListener(new ImeWatcher(
+            text => HandleImeText(text), () => _imeSuppress));
+        root.AddView(_imeInput, new FrameLayout.LayoutParams(1, 1));
+
+        Window?.SetSoftInputMode(SoftInput.AdjustResize);
         SetContentView(root);
         EnterImmersiveMode();
     }
@@ -76,13 +162,32 @@ public sealed class AndroidGameActivity : Activity
         base.OnResume();
         _resumed = true;
         EnterImmersiveMode();
+        if (GameView is not null) GameView.Visibility = ViewStates.Visible;
+        _window?.Resume();
+        if (_surfaceHost?.IsSdl == true && GameSurface is { IsValid: true } surface)
+        {
+            // SurfaceView surfaces are destroyed while the activity is in the
+            // background. Re-attach the new surface before the render thread
+            // resumes, otherwise SDL keeps drawing into a dead ANativeWindow.
+            // Wait for the new SurfaceView surface to settle before rebinding.
+            _sdlView?.PostDelayed(() =>
+            {
+                if (_resumed && _surfaceHost?.IsSdl == true &&
+                    GameSurface is { IsValid: true } current)
+                    _surfaceHost.Attach(current, _surfaceWidth, _surfaceHeight);
+            }, 250);
+        }
         TryStart();
     }
 
     public override void OnWindowFocusChanged(bool hasFocus)
     {
         base.OnWindowFocusChanged(hasFocus);
-        if (hasFocus) EnterImmersiveMode();
+        if (hasFocus)
+        {
+            EnterImmersiveMode();
+            if (_resumed) _window?.Resume();
+        }
     }
 
     private void EnterImmersiveMode()
@@ -126,45 +231,216 @@ public sealed class AndroidGameActivity : Activity
     {
         // Transient focus loss (notification shade, floating overlay, split screen)
         // must not kill the JVM. The game stays alive and resumes with the activity.
+        _controls?.ReleaseAll();
+        HideIme();
+        // Keep the EGL window surface; the resume path reattaches the existing
+        // SurfaceView Surface explicitly. Destroying it here races the render thread.
         _resumed = false;
+        // SDL's Android backend keeps the ANativeWindow from the first surface;
+        // hiding the SurfaceView on pause destroys it and leaves SDL with a
+        // dangling window. Only the TextureView/GLFW path hides on pause.
+        if (IsSdl && _sdlView is not null)
+        {
+            // Force SurfaceView to hand us a fresh Surface after resume. The
+            // old ANativeWindow is invalid even when the Java Surface object
+            // still reports IsValid on some ROMs.
+            _surfaceHost?.Detach();
+            _sdlView.Visibility = ViewStates.Invisible;
+        }
+        else if (GameView is not null)
+        {
+            GameView.Visibility = ViewStates.Invisible;
+        }
         base.OnPause();
     }
 
     protected override void OnDestroy()
     {
         _run?.Cancel();
-        if (_callback is { } callback)
-        {
-            _view?.Holder?.RemoveCallback(callback);
-            callback.Dispose();
-        }
+        _view?.ReleaseSurface(); _sdlView?.ReleaseSurface();
 
         _window = null;
         _status = null;
-        AndroidGameHost.Complete(null);
+        if (!_completed)
+        {
+            // The Activity can be destroyed before HotSpot returns (user back,
+            // system kill, renderer stop). Persist a result so the launcher does
+            // not stay at 99% forever.
+            _completed = true;
+            GameExitChannel.TryComplete(this,
+                new Exception("游戏进程已结束"), Result.Canceled);
+        }
+        if (AndroidJavaPaths.IsGameProcess)
+        {
+            try { global::Android.OS.Process.KillProcess(global::Android.OS.Process.MyPid()); } catch { }
+        }
         base.OnDestroy();
+    }
+
+    private void ReturnToLauncher()
+    {
+        try
+        {
+            using var intent = new Intent(this, typeof(MainActivity));
+            intent.AddFlags(ActivityFlags.SingleTop | ActivityFlags.ReorderToFront);
+            StartActivity(intent);
+        }
+        catch (Exception exception)
+        {
+        }
+    }
+
+    private void ToggleIme()
+    {
+        if (_imeInput is null) return;
+        var imm = GetSystemService(InputMethodService) as InputMethodManager;
+        if (_imeVisible)
+        {
+            HideIme();
+            return;
+        }
+        _imeSuppress = true;
+        _imeInput.Text = "";
+        _imePrevious = "";
+        _imeSuppress = false;
+        _imeInput.RequestFocus();
+        imm?.ShowSoftInput(_imeInput, ShowFlags.Implicit);
+        _imeVisible = true;
+    }
+
+    private void HideIme()
+    {
+        if (_imeInput is null || !_imeVisible) return;
+        var imm = GetSystemService(InputMethodService) as InputMethodManager;
+        imm?.HideSoftInputFromWindow(_imeInput.WindowToken, 0);
+        _imeInput.ClearFocus();
+        _imeVisible = false;
+    }
+
+    private void HandleImeText(string text)
+    {
+        if (_imeSuppress) return;
+        if (text.Length > _imePrevious.Length)
+        {
+            for (var i = _imePrevious.Length; i < text.Length; i++)
+                _window?.PushChar(text[i]);
+        }
+        else if (text.Length < _imePrevious.Length)
+        {
+            for (var i = text.Length; i < _imePrevious.Length; i++)
+            {
+                _window?.PushKey(259, 0, true, 0);
+                _window?.PushKey(259, 0, false, 0);
+            }
+        }
+        _imePrevious = text;
+    }
+
+    private const int LayoutImportRequest = 1001;
+
+    private void RequestLayoutImport()
+    {
+        var intent = new Intent(Intent.ActionOpenDocument);
+        intent.AddCategory(Intent.CategoryOpenable);
+        intent.SetType("application/json");
+        StartActivityForResult(intent, LayoutImportRequest);
+    }
+
+    protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
+    {
+        if (requestCode == LayoutImportRequest && resultCode == Result.Ok && data?.Data is { } uri)
+        {
+            try
+            {
+                using var stream = ContentResolver?.OpenInputStream(uri);
+                if (stream is not null)
+                {
+                    using var reader = new System.IO.StreamReader(stream);
+                    var json = reader.ReadToEnd();
+                    var folder = System.IO.Path.Combine(FilesDir!.AbsolutePath, "controls");
+                    System.IO.Directory.CreateDirectory(folder);
+                    System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "current.json"), json);
+                    try
+                    {
+                        var external = GetExternalFilesDir(null)?.AbsolutePath;
+                        if (external is not null)
+                        {
+                            var activeFolder = System.IO.Path.Combine(external, "pcl", "data", "Controls");
+                            System.IO.Directory.CreateDirectory(activeFolder);
+                            System.IO.File.WriteAllText(System.IO.Path.Combine(activeFolder, "active.json"), json);
+                        }
+                    }
+                    catch (Exception activeException)
+                    {
+                        global::Android.Util.Log.Warn("WMCL.CONTROLS", "active layout write failed: " + activeException.Message);
+                    }
+                    _controls?.ReloadLayout();
+                    global::Android.Util.Log.Info("WMCL.CONTROLS", "layout imported");
+                }
+            }
+            catch (Exception exception)
+            {
+                global::Android.Util.Log.Error("WMCL.CONTROLS", "layout import failed: " + exception);
+            }
+        }
+        base.OnActivityResult(requestCode, resultCode, data);
+    }
+
+    private void OnGameSurfaceReady(Surface surface, int width, int height)
+    {
+        _surfaceWidth = width;
+        _surfaceHeight = height;
+        _surfaceReady = true;
+        _surfaceHost!.Attach(surface, width, height);
+    }
+
+    private void OnGameSurfaceSizeChanged(int width, int height)
+    {
+        _surfaceWidth = width;
+        _surfaceHeight = height;
+        _window?.Resize(width, height);
+    }
+
+    private void OnGameSurfaceGone()
+    {
+        _surfaceReady = false;
+        _surfaceHost?.Detach();
     }
 
     private async void TryStart()
     {
         if (!_resumed || !_surfaceReady || IsFinishing || IsDestroyed || _run is not null)
             return;
-        if (_view?.Holder?.Surface is not { IsValid: true } surface)
+        if (GameSurface is not { IsValid: true } surface)
             return;
 
         var request = _request;
         if (request is null) return;
         var operation = new CancellationTokenSource();
         _run = operation;
-        _window = new AndroidLwjglWindow(surface, OnFrame);
+        _window = new AndroidGameInput(surface);
 
         try
         {
             ShowStatus("正在启动 Java…");
-            await AndroidJvmSession.RunAsync(
+            var devicePlan = AndroidLaunchPlan.ForDevice(request.Plan, this);
+            if (devicePlan.MainClass == "pcl.sdl.PclMain")
+            {
+                var sdlRuntime = AndroidLwjglAssets.EnsureInstalled(this, "3.4.3");
+                var sdlPath = System.IO.Path.Combine(
+                    sdlRuntime.NativeDirectory ?? FilesDir!.AbsolutePath, "libSDL3.so");
+                AndroidSdlBridge.Prepare(this, surface, GameView?.Parent as ViewGroup, sdlPath, GameView);
+                // SDL renders into its own surface and never triggers OnFrame.
+                // Remove the launcher loading overlay so it cannot swallow input.
+                _sdlReady = true;
+                _surfaceHost!.UseSdl();
+                RunOnUiThread(() => ShowStatus(null));
+            }
+            _inputRouter = new GameInputRouter(_window, _surfaceHost!.IsSdl);
+            await InProcessJvmHost.RunAsync(
                 this,
                 request.Package,
-                AndroidLaunchPlan.ForDevice(request.Plan, this),
+                devicePlan,
                 new Progress<JavaInstallProgress>(progress => ShowStatus(progress.Stage switch
                 {
                     JavaInstallStage.Downloading => "正在下载 JDK…",
@@ -173,9 +449,9 @@ public sealed class AndroidGameActivity : Activity
                     _ => "正在准备 JDK…"
                 })),
                 () => ShowStatus("正在启动 Minecraft…"),
-                TimeSpan.FromMinutes(30),
                 operation.Token,
-                _window);
+                _window,
+                () => RunOnUiThread(() => ShowStatus(null)));
             Complete(null);
         }
         catch (OperationCanceledException)
@@ -191,9 +467,37 @@ public sealed class AndroidGameActivity : Activity
         {
             _window = null;
             _run = null;
-            if (!IsFinishing && !IsDestroyed) Finish();
+            if (!IsFinishing && !IsDestroyed)
+            {
+                Finish();
+            }
         }
     }
+
+    private static int MapFclToGlfw(int code) => FclKeyMap.ToGlfw(code);
+
+    private static int MapGlfwToAndroidKey(int key) => key switch
+    {
+        87 => 51,   // W
+        65 => 29,   // A
+        83 => 47,   // S
+        68 => 32,   // D
+        32 => 62,   // Space
+        340 => 59,  // Left Shift
+        341 => 113, // Left Ctrl
+        256 => 111, // Escape
+        69 => 33,   // E
+        257 => 66,  // Enter
+        258 => 61,  // Tab
+        290 => 131, // F1
+        291 => 132, // F2
+        292 => 132, // F3 (Android only exposes F1-F12; use F3 code 132 fallback)
+        262 => 22,  // Right
+        263 => 21,  // Left
+        264 => 20,  // Down
+        265 => 19,  // Up
+        _ => 0
+    };
 
     private void OnFrame(int frames, int touches)
     {
@@ -201,44 +505,36 @@ public sealed class AndroidGameActivity : Activity
             RunOnUiThread(() => ShowStatus(null));
     }
 
-    private void AddVirtualControls(FrameLayout root)
+
+    public override void OnBackPressed()
     {
-        var density = Resources?.DisplayMetrics?.Density ?? 1;
-        int Dp(int value) => (int)(value * density);
-
-        _controls = new LinearLayout(this) { Orientation = Orientation.Horizontal };
-        _controls.SetBackgroundColor(Color.Argb(120, 0, 0, 0));
-        _controls.SetPadding(Dp(6), Dp(4), Dp(6), Dp(4));
-        var keys = new (string Label, int Key)[]
+        // Back is the in-game Escape key, not "finish the activity". Finishing
+        // would stop the JVM and leave a black game window when the user returns.
+        if (_window is not null && _inputRouter is not null)
         {
-            ("W", 87), ("A", 65), ("S", 83), ("D", 68),
-            ("空格", 32), ("Shift", 340), ("Esc", 256), ("E", 69), ("Enter", 257)
-        };
-        foreach (var (label, key) in keys)
-        {
-            var button = new Button(this) { Text = label, TextSize = 12 };
-            button.SetTextColor(Color.White);
-            button.SetBackgroundColor(Color.Argb(180, 60, 60, 60));
-            button.SetOnTouchListener(new KeyTouchListener(k => _window?.PushKey(k, 0, true, 0),
-                k => _window?.PushKey(k, 0, false, 0), key));
-            var parameters = new LinearLayout.LayoutParams(0, Dp(48), 1f);
-            parameters.SetMargins(Dp(2), 0, Dp(2), 0);
-            _controls.AddView(button, parameters);
+            _inputRouter.Key(256, 111, true);
+            Window?.DecorView?.PostDelayed(() => _inputRouter?.Key(256, 111, false), 33);
+            return;
         }
-
-        var barParams = new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent)
-        {
-            Gravity = GravityFlags.Bottom | GravityFlags.CenterHorizontal
-        };
-        root.AddView(_controls, barParams);
+        base.OnBackPressed();
     }
 
     public override bool OnKeyDown(Keycode keyCode, KeyEvent? e)
     {
+        if (keyCode == Keycode.Back && _inputRouter is not null)
+        {
+            _inputRouter.Key(256, 111, true);
+            Window?.DecorView?.PostDelayed(() => _inputRouter?.Key(256, 111, false), 33);
+            return true;
+        }
         if (TryMapKey(keyCode, out var key))
         {
-            _window?.PushKey(key, 0, true, 0);
+            var mods = Mods(e);
+            _window?.PushKey(key, 0, true, mods);
+            // FCL sends the character event together with the key press so
+            // LWJGL3 games receive text input and key bindings consistently.
+            var ch = e?.UnicodeChar ?? 0;
+            if (ch > 0 && !e!.IsCtrlPressed) _window?.PushChar(ch);
             return true;
         }
         return base.OnKeyDown(keyCode, e);
@@ -248,10 +544,20 @@ public sealed class AndroidGameActivity : Activity
     {
         if (TryMapKey(keyCode, out var key))
         {
-            _window?.PushKey(key, 0, false, 0);
+            _window?.PushKey(key, 0, false, Mods(e));
             return true;
         }
         return base.OnKeyUp(keyCode, e);
+    }
+
+    private static int Mods(KeyEvent? e)
+    {
+        if (e is null) return 0;
+        var mods = 0;
+        if (e.IsShiftPressed) mods |= 1;
+        if (e.IsCtrlPressed) mods |= 2;
+        if (e.IsAltPressed) mods |= 4;
+        return mods;
     }
 
     private static bool TryMapKey(Keycode keyCode, out int key)
@@ -277,11 +583,14 @@ public sealed class AndroidGameActivity : Activity
     {
         if (_completed) return;
         _completed = true;
-        AndroidGameHost.Complete(error);
+        GameExitChannel.TryComplete(this, error, error is null ? Result.Ok : Result.Canceled);
     }
+
+    private bool _sdlReady;
 
     private void ShowStatus(string? value)
     {
+        if (value is not null && _sdlReady) return;
         RunOnUiThread(() =>
         {
             if (_status is null || IsDestroyed) return;
@@ -290,45 +599,54 @@ public sealed class AndroidGameActivity : Activity
         });
     }
 
-    private sealed class SurfaceCallback(AndroidGameActivity activity) : Java.Lang.Object, ISurfaceHolderCallback
-    {
-        public void SurfaceCreated(ISurfaceHolder holder)
-        {
-            activity._surfaceReady = holder.Surface?.IsValid == true;
-            if (activity._window is not null)
-                activity._window.ReplaceSurface(holder.Surface);
-            else
-                activity.TryStart();
-        }
-
-        public void SurfaceChanged(ISurfaceHolder holder, Format format, int width, int height)
-        {
-            activity._surfaceWidth = width;
-            activity._surfaceHeight = height;
-            activity._surfaceReady = width > 0 && height > 0;
-            global::Android.Util.Log.Info("WMCL.TOUCH",
-                $"surface changed {width}x{height}, view {activity._view?.Width}x{activity._view?.Height}");
-            activity._window?.Resize(width, height);
-            activity.TryStart();
-        }
-
-        public void SurfaceDestroyed(ISurfaceHolder holder)
-        {
-            activity._surfaceReady = false;
-            activity._window?.ReplaceSurface(null);
-        }
-    }
-
     private const double DragSensitivity = 0.8;
     private int _dragX, _dragY;
     private int _downX, _downY;
     private bool _dragging;
+    private bool _sdlDragging;
+
+    private static void Patch164Resolution(string workingDirectory, int width, int height)
+    {
+        var options = System.IO.Path.Combine(workingDirectory, "options.txt");
+        if (!System.IO.File.Exists(options)) return;
+        var lines = System.IO.File.ReadAllLines(options).ToList();
+        var widthFound = false;
+        var heightFound = false;
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (lines[i].StartsWith("overrideWidth:", StringComparison.Ordinal))
+            {
+                lines[i] = "overrideWidth:" + width;
+                widthFound = true;
+            }
+            else if (lines[i].StartsWith("overrideHeight:", StringComparison.Ordinal))
+            {
+                lines[i] = "overrideHeight:" + height;
+                heightFound = true;
+            }
+            else if (lines[i].StartsWith("fullscreen:", StringComparison.Ordinal))
+            {
+                lines[i] = "fullscreen:false";
+            }
+        }
+        if (!widthFound) lines.Add("overrideWidth:" + width);
+        if (!heightFound) lines.Add("overrideHeight:" + height);
+        System.IO.File.WriteAllLines(options, lines);
+    }
+
+    private (int X, int Y) MapSdlMouse(int x, int y)
+    {
+        // SDL and the launcher SurfaceView share the same physical coordinates.
+        return (x, y);
+    }
 
     private (int X, int Y) MapTouch(int x, int y)
     {
-        if (_view is not { Width: > 0, Height: > 0 } view) return (x, y);
-        var sx = _surfaceWidth > 0 ? (int)((long)x * _surfaceWidth / view.Width) : x;
-        var sy = _surfaceHeight > 0 ? (int)((long)y * _surfaceHeight / view.Height) : y;
+        if (GameView is not { Width: > 0, Height: > 0 } view) return (x, y);
+        var targetWidth = _inputWidth > 0 ? _inputWidth : _surfaceWidth;
+        var targetHeight = _inputHeight > 0 ? _inputHeight : _surfaceHeight;
+        var sx = targetWidth > 0 ? (int)((long)x * targetWidth / view.Width) : x;
+        var sy = targetHeight > 0 ? (int)((long)y * targetHeight / view.Height) : y;
         return (sx, sy);
     }
 
@@ -338,11 +656,14 @@ public sealed class AndroidGameActivity : Activity
         _downX = _dragX = sx;
         _downY = _dragY = sy;
         _dragging = false;
+        _sdlDragging = false;
     }
 
     private void OnTouch(int x, int y, bool pressed)
     {
         var (sx, sy) = MapTouch(x, y);
+        if (pressed && TryHotbarTap(sx, sy)) return;
+
         if (pressed)
         {
             _downX = _dragX = sx;
@@ -353,7 +674,45 @@ public sealed class AndroidGameActivity : Activity
         {
             _dragging = false;
         }
-        _window?.PushTouch(sx, sy, pressed);
+        _inputRouter?.Touch(sx, sy, pressed);
+    }
+
+    private bool TryHotbarTap(int x, int y)
+    {
+        var width = GameView?.Width ?? _surfaceWidth;
+        var height = GameView?.Height ?? _surfaceHeight;
+        if (width <= 0 || height <= 0 || y < height * 0.90) return false;
+        // Read the scale Minecraft actually renders with. Do not derive it
+        // from Android density: GUI scale is a Minecraft option.
+        var guiScale = 0;
+        try
+        {
+            var probe = File.ReadAllText("/sdcard/Download/DSH-Go/pcl-gui.txt");
+            var first = probe.Split(' ')[0];
+            guiScale = int.Parse(first);
+        }
+        catch
+        {
+            return false;
+        }
+        if (guiScale <= 0) return false;
+        var slotPixels = 20.0 * guiScale;
+        var span = 9.0 * slotPixels;
+        var left = (width - span) / 2.0;
+        if (x < left || x >= left + span) return false;
+        var slot = Math.Clamp((int)((x - left) / slotPixels), 0, 8);
+        _inputRouter?.Key(49 + slot, 8 + slot, true);
+        Window?.DecorView?.PostDelayed(() => _inputRouter?.Key(49 + slot, 8 + slot, false), 33);
+        return true;
+    }
+
+    private void OnUp(int x, int y)
+    {
+        if (!_sdlDragging) return;
+        var (sx, sy) = MapTouch(x, y);
+        _inputRouter?.TouchUp(sx, sy);
+        _sdlDragging = false;
+        _dragging = false;
     }
 
     private void OnMove(int x, int y)
@@ -372,7 +731,27 @@ public sealed class AndroidGameActivity : Activity
         var dy = (sy - _dragY) * DragSensitivity;
         _dragX = sx;
         _dragY = sy;
-        _window?.PushPointer(sx, sy, (int)dx, (int)dy);
+        // In-game look is relative mouse motion, not an absolute cursor position.
+        _inputRouter?.Pointer(sx, sy, (int)dx, (int)dy);
+        // Only drag with an absolute cursor when the game has released the
+        // mouse grab (GUI screens). While looking around, the mouse is grabbed
+        // and an absolute left-button drag would trigger an attack every time.
+        var guiDrag = _surfaceHost?.IsSdl == true
+            ? !AndroidSdlBridge.IsRelativeMouseMode()
+            : !AndroidLwjglSurface.IsCursorDisabled();
+        if (guiDrag)
+        {
+            if (!_sdlDragging)
+            {
+                _sdlDragging = true;
+                _inputRouter?.TouchDown(_downX, _downY);
+            }
+            _inputRouter?.TouchMove(sx, sy);
+        }
+        else
+        {
+            _sdlDragging = false;
+        }
     }
 
     private void OnScroll(int dx, int dy)
@@ -381,117 +760,15 @@ public sealed class AndroidGameActivity : Activity
         _window?.PushScroll(dx, dy);
     }
 
-    private sealed class KeyTouchListener(Action<int> down, Action<int> up, int key)
-        : Java.Lang.Object, View.IOnTouchListener
+    private sealed class ImeWatcher(Action<string> changed, Func<bool> suppressed)
+        : Java.Lang.Object, ITextWatcher
     {
-        public bool OnTouch(View? v, MotionEvent? e)
+        public void AfterTextChanged(IEditable? s)
         {
-            switch (e?.ActionMasked)
-            {
-                case MotionEventActions.Down:
-                    down(key);
-                    return true;
-                case MotionEventActions.Up:
-                case MotionEventActions.Cancel:
-                    up(key);
-                    return true;
-            }
-            return true;
-        }
-    }
-
-    private sealed class GameSurfaceView(
-        Context context,
-        Action<int, int, bool> touch,
-        Action<int, int> move,
-        Action<int, int> scroll,
-        Action<int, int> down) : SurfaceView(context)
-    {
-        private float _lastX, _lastY;
-        private float _downX, _downY;
-        private long _downTime;
-        private bool _multi;
-        private bool _dragged;
-
-        public override bool OnTouchEvent(MotionEvent? e)
-        {
-            if (Width <= 0 || Height <= 0 || e is null) return true;
-            var action = e.ActionMasked;
-            switch (action)
-            {
-                case MotionEventActions.Down:
-                    _multi = false;
-                    _dragged = false;
-                    _downX = _lastX = e.GetX();
-                    _downY = _lastY = e.GetY();
-                    _downTime = e.EventTime;
-                    // Do not click on DOWN: a second finger may arrive and turn this
-                    // gesture into a scroll. The click decision is made on UP.
-                    down((int)_downX, (int)_downY);
-                    break;
-                case MotionEventActions.PointerDown:
-                    _multi = true;
-                    _lastX = Average(e, true);
-                    _lastY = Average(e, false);
-                    break;
-                case MotionEventActions.Move:
-                    if (_multi || e.PointerCount >= 2)
-                    {
-                        _multi = true;
-                        var y = Average(e, false);
-                        var dy = (int)(y - _lastY);
-                        _lastY = y;
-                        if (dy != 0) scroll(0, dy);
-                    }
-                    else
-                    {
-                        if (Math.Abs(e.GetX() - _downX) + Math.Abs(e.GetY() - _downY) > 12)
-                            _dragged = true;
-                        move((int)e.GetX(), (int)e.GetY());
-                    }
-                    break;
-                case MotionEventActions.PointerUp:
-                    _multi = e.PointerCount > 2;
-                    _lastX = Average(e, true);
-                    _lastY = Average(e, false);
-                    _dragged = true;
-                    break;
-                case MotionEventActions.Up:
-                    var upX = e.GetX();
-                    var upY = e.GetY();
-                    var isTap = !_multi && !_dragged &&
-                                Math.Abs(upX - _downX) + Math.Abs(upY - _downY) <= 12 &&
-                                e.EventTime - _downTime <= 250;
-                    if (isTap)
-                    {
-                        // A click is a short press/release pair at the release point.
-                        touch((int)upX, (int)upY, true);
-                        touch((int)upX, (int)upY, false);
-                        PerformClick();
-                    }
-                    _multi = false;
-                    _dragged = false;
-                    break;
-                case MotionEventActions.Cancel:
-                    _multi = false;
-                    _dragged = false;
-                    break;
-            }
-            return true;
+            if (!suppressed()) changed(s?.ToString() ?? "");
         }
 
-        private static float Average(MotionEvent e, bool x)
-        {
-            var sum = 0f;
-            for (var i = 0; i < e.PointerCount; i++)
-                sum += x ? e.GetX(i) : e.GetY(i);
-            return e.PointerCount == 0 ? 0 : sum / e.PointerCount;
-        }
-
-        public override bool PerformClick()
-        {
-            base.PerformClick();
-            return true;
-        }
+        public void BeforeTextChanged(Java.Lang.ICharSequence? s, int start, int count, int after) { }
+        public void OnTextChanged(Java.Lang.ICharSequence? s, int start, int before, int count) { }
     }
 }

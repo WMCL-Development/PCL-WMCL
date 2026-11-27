@@ -17,7 +17,12 @@ internal sealed unsafe class TranslatorEgl
     public const int RedSize = 0x3024;
     public const int GreenSize = 0x3023;
     public const int BlueSize = 0x3022;
+    public const int AlphaSize = 0x3021;
+    public const int DepthSize = 0x3025;
+    public const int StencilSize = 0x3026;
     public const int ContextClientVersion = 0x3098;
+    public const int SwapBehavior = 0x3093;
+    public const int BufferDestroyed = 0x3094;
     public const int ContextOpenGlProfileMask = 0x30FD;
     public const int OpenGlCompatibilityProfileBit = 0x0002;
     public const int Width = 0x3057;
@@ -37,6 +42,7 @@ internal sealed unsafe class TranslatorEgl
     private readonly nint _destroyContext;
     private readonly nint _terminate;
     private readonly nint _releaseThread;
+    private readonly nint _surfaceAttrib;
     private readonly nint _getProcAddress;
     private readonly nint _bindApi;
     private readonly nint _getError;
@@ -55,6 +61,7 @@ internal sealed unsafe class TranslatorEgl
         _destroyContext = Export(library, "eglDestroyContext");
         _terminate = Export(library, "eglTerminate");
         _releaseThread = Export(library, "eglReleaseThread");
+        _surfaceAttrib = Export(library, "eglSurfaceAttrib");
         _getProcAddress = Export(library, "eglGetProcAddress");
         _bindApi = Export(library, "eglBindAPI");
         _getError = Export(library, "eglGetError");
@@ -142,6 +149,10 @@ internal sealed unsafe class TranslatorEgl
         if (_terminate != 0) ((delegate* unmanaged<nint, int>)_terminate)(display);
         if (_releaseThread != 0) ((delegate* unmanaged<int>)_releaseThread)();
     }
+
+    public bool SurfaceAttrib(nint display, nint surface, int attribute, int value) =>
+        _surfaceAttrib != 0 && ((delegate* unmanaged<nint, nint, int, int, int>)_surfaceAttrib)(
+            display, surface, attribute, value) != 0;
 
     public nint GetProcAddress(string name)
     {

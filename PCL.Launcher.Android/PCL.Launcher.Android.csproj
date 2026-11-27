@@ -39,6 +39,7 @@
         <!-- Our own LWJGL 3.3.3 Java bindings. The .bin suffix keeps the Android
              binding generator from treating these jars as Java libraries; they are
              renamed back to .jar when copied to the app's private files directory. -->
+        <AndroidAsset Include="Assets/controls/*.json" />
         <AndroidAsset Include="Assets/lwjgl/3.3.3/*.jar.bin" />
         <AndroidAsset Include="Assets/lwjgl/3.3.3/LICENSE.md" />
         <AndroidAsset Include="Assets/lwjgl/3.2.3/*.jar.bin" />
@@ -70,6 +71,7 @@
         <!-- Game runtime native pieces: WMCL's GLFW shim, MobileGlues as the desktop-GL translator,
              LWJGL core/opengl natives and OpenAL. Fetched/extracted by scripts/fetch-wmcl-runtime-android.sh. -->
         <AndroidNativeLibrary Include="NativeLibs/arm64-v8a/libwmcl_glfw.so" Condition="Exists('NativeLibs/arm64-v8a/libwmcl_glfw.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-arm64')" />
+        <AndroidNativeLibrary Include="NativeLibs/arm64-v8a/libjnidispatch.so" Condition="Exists('NativeLibs/arm64-v8a/libjnidispatch.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-arm64')" />
         <AndroidNativeLibrary Include="NativeLibs/arm64-v8a/libGL.so" Condition="Exists('NativeLibs/arm64-v8a/libGL.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-arm64')" />
         <AndroidNativeLibrary Include="NativeLibs/arm64-v8a/libSimpleFPEWrapper.so" Condition="Exists('NativeLibs/arm64-v8a/libSimpleFPEWrapper.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-arm64')" />
         <AndroidNativeLibrary Include="NativeLibs/arm64-v8a/libawt_xawt.so" Condition="Exists('NativeLibs/arm64-v8a/libawt_xawt.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-arm64')" />
@@ -79,6 +81,10 @@
         <AndroidNativeLibrary Include="NativeLibs/arm64-v8a/liblwjgl_tinyfd.so" Condition="Exists('NativeLibs/arm64-v8a/liblwjgl_tinyfd.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-arm64')" />
                 <AndroidNativeLibrary Include="NativeLibs/arm64-v8a/libfreetype.so" Condition="Exists('NativeLibs/arm64-v8a/libfreetype.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-arm64')" />
 <AndroidNativeLibrary Include="NativeLibs/arm64-v8a/libopenal.so" Condition="Exists('NativeLibs/arm64-v8a/libopenal.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-arm64')" />
+    </ItemGroup>
+    <ItemGroup>
+        <AndroidJavaLibrary Include="JavaLibs/sdl-bridge.jar" />
+        <AndroidLibrary Remove="JavaLibs/sdl-bridge.jar" />
     </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="..\PCL.Core\PCL.Core.csproj" />

@@ -6,12 +6,12 @@ namespace PCL.Android;
 
 internal static class AndroidJavaPaths
 {
-    public const string ProcessSuffix = ":jvm";
+    public const string GameProcess = ":game";
 
-    public static bool IsJvmProcess => (Build.VERSION.SdkInt >= BuildVersionCodes.P
+    public static bool IsGameProcess => (Build.VERSION.SdkInt >= BuildVersionCodes.P
             ? global::Android.App.Application.ProcessName
             : File.ReadAllText("/proc/self/cmdline").Split('\0', 2)[0])
-        ?.EndsWith(ProcessSuffix, StringComparison.Ordinal) == true;
+        ?.EndsWith(GameProcess, StringComparison.Ordinal) == true;
 
     public static bool IsSupported => RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
 
@@ -21,4 +21,5 @@ internal static class AndroidJavaPaths
     public static string Diagnostics(Context context) => Path.Combine(context.FilesDir!.AbsolutePath, "pcl", "log", "java");
     public static string Log(Context context) => Path.Combine(Diagnostics(context), "latestlog.txt");
     public static string ResultFile(Context context, Guid id) => Path.Combine(Root(context), $"jvm-{id:N}.result");
+    public static string GameResultFile(Context context) => Path.Combine(Root(context), "game-result.txt");
 }

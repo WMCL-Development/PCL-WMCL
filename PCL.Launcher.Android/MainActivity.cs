@@ -43,6 +43,8 @@ public class MainActivity : AvaloniaMainActivity
     protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
     {
         base.OnActivityResult(requestCode, resultCode, data);
+        if (AndroidGameHost.HandleActivityResult(requestCode, resultCode, data))
+            return;
         if (AndroidFilePicker.OnActivityResult(requestCode, resultCode, data))
             return;
         AndroidVpnController.OnActivityResult(requestCode, resultCode);
@@ -87,12 +89,14 @@ public class MainActivity : AvaloniaMainActivity
         // 否则系统冻结进程后浏览器会报 ERR_CONNECTION_TIMED_OUT。
         if (PCL.WebServer.IsWebServerRunning("oauth/NatayarkID"))
             OAuthKeepAliveService.Start(this);
+
     }
 
     protected override void OnResume()
     {
         base.OnResume();
         OAuthKeepAliveService.Stop(this);
+
     }
 
     /// <summary>启动遮罩：Avalonia 首帧渲染前先显示品牌背景 + 图标 + 加载动画，避免冷启动白屏。</summary>

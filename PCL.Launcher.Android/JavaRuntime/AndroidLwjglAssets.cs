@@ -13,7 +13,7 @@ internal static class AndroidLwjglAssets
         IReadOnlyList<string> Jars,
         string? NativeDirectory);
 
-    private const string InstalledMarker = ".installed-7";
+    private const string InstalledMarker = ".installed-171";
 
     private static readonly (string Version, string[] Jars)[] Catalogs =
     [
@@ -28,13 +28,14 @@ internal static class AndroidLwjglAssets
             "lwjgl.jar", "lwjgl-glfw.jar", "lwjgl-opengl.jar", "lwjgl-openal.jar",
             "lwjgl-stb.jar", "lwjgl-tinyfd.jar", "lwjgl-nanovg.jar", "lwjgl-vma.jar",
             "lwjgl-freetype.jar", "lwjgl-shaderc.jar", "lwjgl-spvc.jar",
-            "lwjgl-lwjglx.jar", "lwjgl-compat.jar"
+            "lwjgl-lwjglx.jar"
         ]),
         ("3.4.3",
         [
             "lwjgl.jar", "lwjgl-glfw.jar", "lwjgl-opengl.jar", "lwjgl-openal.jar",
             "lwjgl-stb.jar", "lwjgl-tinyfd.jar", "lwjgl-vma.jar", "lwjgl-freetype.jar",
-            "lwjgl-shaderc.jar", "lwjgl-spvc.jar", "lwjgl-opengles.jar", "lwjgl-sdl.jar"
+            "lwjgl-shaderc.jar", "lwjgl-spvc.jar", "lwjgl-vulkan.jar",
+            "lwjgl-opengles.jar", "lwjgl-sdl.jar"
         ])
     ];
 
@@ -103,8 +104,22 @@ internal static class AndroidLwjglAssets
             else
                 continue;
 
+            var target = Path.Combine(destination, outputName);
+            // SDL3 is chmod'ed read-only so Android 14 will load it. Clear that
+            // before upgrading, otherwise File.Create fails with access denied.
+            if (File.Exists(target))
+            {
+                try
+                {
+                    File.SetAttributes(target, FileAttributes.Normal);
+                    File.Delete(target);
+                }
+                catch
+                {
+                }
+            }
             using var input = assets.Open($"{assetRoot}/{assetName}");
-            using var output = File.Create(Path.Combine(destination, outputName));
+            using var output = File.Create(target);
             input.CopyTo(output);
         }
     }
@@ -127,9 +142,11 @@ internal static class AndroidLwjglAssets
         var lwjglx = runtime.Jars.FirstOrDefault(path =>
             Path.GetFileName(path).Equals("lwjgl-lwjglx.jar", StringComparison.OrdinalIgnoreCase));
         var output = new List<string>(classPath.Count + runtime.Jars.Count + 1);
-        output.AddRange(runtime.Jars.Where(path => !ReferenceEquals(path, lwjglx)));
+        // lwjglx replaces classes that also exist in LWJGL3 (AL, GL20, ...).
+        // It must come before the LWJGL3 module jars on the classpath.
         if (usesLwjgl2 && lwjglx is not null)
             output.Add(lwjglx);
+        output.AddRange(runtime.Jars.Where(path => !ReferenceEquals(path, lwjglx)));
         foreach (var entry in classPath)
         {
             var name = Path.GetFileName(entry);
