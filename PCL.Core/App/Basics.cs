@@ -98,7 +98,9 @@ public static class Basics
     public static int CurrentProcessId { get; } = CurrentProcess.Id;
 
     /// <summary>当前进程可执行文件的绝对路径。</summary>
-    public static string ExecutablePath { get; } = Environment.ProcessPath!;
+    public static string ExecutablePath { get; } =
+        Environment.ProcessPath
+        ?? AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
     /// <summary>当前进程可执行文件所在的目录。若有需求，请使用 <see cref="Path.Combine(string[])" /> 而不是自行拼接路径。</summary>
     public static string ExecutableDirectory { get; } =
@@ -148,6 +150,9 @@ public static class Basics
     {
         return GetParentPath(path) ?? CurrentDirectory;
     }
+
+    /// <summary>帮助入口地址（启动器各处共用一个，避免各写一份）。</summary>
+    public const string HelpUrl = "https://www.bilibili.com/video/BV1uT4y1P7CX";
 
     /// <summary>以默认方式打开一个路径 (文件或目录)</summary>
     /// <param name="path">路径文本</param>

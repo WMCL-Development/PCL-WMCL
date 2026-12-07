@@ -40,6 +40,26 @@ public static class AndroidComposition
 
         _services = LauncherServiceRegistration.Build(applicationServices);
         PageRegistry.Initialize(_services.GetRequiredService<PageHostFactory>());
+        PCL.UI.UiInteraction.PlatformRestart = RestartAndroidApp;
+    }
+
+    private static void RestartAndroidApp()
+    {
+        try
+        {
+            var context = global::Android.App.Application.Context;
+            var launchIntent = context.PackageManager?.GetLaunchIntentForPackage(context.PackageName!);
+            if (launchIntent?.Component is null) return;
+            var restartIntent = Intent.MakeRestartActivityTask(launchIntent.Component);
+            restartIntent?.AddFlags(ActivityFlags.NewTask | ActivityFlags.ClearTask);
+            if (restartIntent is null) return;
+            context.StartActivity(restartIntent);
+            global::Android.OS.Process.KillProcess(global::Android.OS.Process.MyPid());
+        }
+        catch (Exception ex)
+        {
+            PCL.Core.Logging.LogWrapper.Warn(ex, "Android", "重启应用失败");
+        }
     }
 
     /// <summary>

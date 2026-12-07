@@ -45,21 +45,67 @@ public sealed class DesktopShell : UserControl, IFullScreenHost
         BoxShadow = BoxShadows.Parse("4 0 6 0 #0A000000")
     };
 
+    private static DesktopShell? _current;
+    private int _fullScreenVersion;
+
+    /// <summary>是否有全屏子页面正在显示（用于响应系统返回键）。</summary>
+    public static bool TryCloseActiveFullScreen()
+    {
+        if (_current is null || !_current._fullScreen.IsVisible)
+            return false;
+        _current.CloseFullScreen();
+        return true;
+    }
+
     public void ShowFullScreen(Control control)
     {
+        var version = ++_fullScreenVersion;
         _fullScreen.Children.Clear();
         _fullScreen.Children.Add(control);
+        _fullScreen.Opacity = 0;
+        _fullScreen.RenderTransform = new TranslateTransform(0, 18);
         _fullScreen.IsVisible = true;
+        _ = AnimateFullScreenAsync(version, entering: true);
     }
 
     public void CloseFullScreen()
     {
-        _fullScreen.IsVisible = false;
-        _fullScreen.Children.Clear();
+        if (!_fullScreen.IsVisible) return;
+        var version = ++_fullScreenVersion;
+        _ = AnimateFullScreenAsync(version, entering: false);
+    }
+
+    private async Task AnimateFullScreenAsync(int version, bool entering)
+    {
+        var duration = entering ? 180d : 150d;
+        var startOpacity = _fullScreen.Opacity;
+        var targetOpacity = entering ? 1d : 0d;
+        var startY = (_fullScreen.RenderTransform as TranslateTransform)?.Y ?? (entering ? 18d : 0d);
+        var targetY = entering ? 0d : 18d;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        while (watch.ElapsedMilliseconds < duration)
+        {
+            if (_fullScreenVersion != version) return;
+            var t = Math.Clamp(watch.ElapsedMilliseconds / duration, 0d, 1d);
+            var eased = entering ? 1d - Math.Pow(1d - t, 3d) : t * t;
+            _fullScreen.Opacity = startOpacity + (targetOpacity - startOpacity) * eased;
+            _fullScreen.RenderTransform = new TranslateTransform(0, startY + (targetY - startY) * eased);
+            await Task.Delay(16);
+        }
+
+        if (_fullScreenVersion != version) return;
+        _fullScreen.Opacity = targetOpacity;
+        _fullScreen.RenderTransform = entering ? null : new TranslateTransform(0, targetY);
+        if (!entering)
+        {
+            _fullScreen.IsVisible = false;
+            _fullScreen.Children.Clear();
+        }
     }
 
     public DesktopShell()
     {
+        _current = this;
         // Avalonia 首帧渲染完成后撤掉原生启动遮罩，并按用户配置应用界面语言。
         Loaded += (_, _) =>
         {

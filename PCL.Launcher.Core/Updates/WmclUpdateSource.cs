@@ -20,13 +20,13 @@ public sealed class WmclUpdateSource : IUpdateSource
 
     private const string ManifestAssetName = "wmcl-update.json";
 
-    /// <summary>下载镜像前缀，空字符串表示 GitHub 直连。</summary>
+    /// <summary>下载镜像前缀：国内优先走镜像，最后回退 GitHub 直连，避免检查更新长时间卡死。</summary>
     private static readonly string[] MirrorPrefixes =
     [
-        "",
         "https://ghfast.top/",
         "https://gh-proxy.com/",
-        "https://ghproxy.net/"
+        "https://ghproxy.net/",
+        ""
     ];
 
     private readonly Dictionary<UpdateSourceChannel, WmclUpdateManifest> _manifests = [];
@@ -153,7 +153,7 @@ public sealed class WmclUpdateSource : IUpdateSource
         {
             try
             {
-                var text = Requester.FetchString(prefix + url);
+                var text = Requester.FetchString(prefix + url, new RequestParam { Timeout = 10000 });
                 var manifest = LauncherCommon.GetJson(text).ToObject<WmclUpdateManifest>();
                 if (manifest is null || string.IsNullOrWhiteSpace(manifest.Version))
                     throw new InvalidOperationException("更新清单缺少版本号");
@@ -203,6 +203,8 @@ public sealed class WmclUpdateSource : IUpdateSource
 
     private static string? AssetKey(UpdateArch arch)
     {
+        if (OperatingSystem.IsAndroid())
+            return arch == UpdateArch.Arm64 ? "android_arm64" : "android_x64";
         if (OperatingSystem.IsWindows())
             return arch == UpdateArch.Arm64 ? "windows_ARM64" : "windows_x64";
         if (OperatingSystem.IsMacOS())

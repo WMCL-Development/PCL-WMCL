@@ -87,8 +87,11 @@ public sealed class AndroidShellLauncher : IShellLauncher
             return;
         }
 
-        // 公共存储允许通过 file:// 把目录交给文件管理器；需要关掉 StrictMode 的
-        // FileUriExposedException 检查（否则 StartActivity 直接抛异常）。
+        var isDirectory = System.IO.Directory.Exists(fullPath);
+        if (isDirectory && TryOpenDirectoryWithDocumentsUi(fullPath))
+            return;
+
+        // 兜底：部分第三方文件管理器支持 file:// + resource/folder。
         TryDisableFileUriExposure();
         try
         {
@@ -97,7 +100,6 @@ public sealed class AndroidShellLauncher : IShellLauncher
             var uri = global::Android.Net.Uri.FromFile(file);
 
             var intent = new global::Android.Content.Intent(global::Android.Content.Intent.ActionView);
-            var isDirectory = System.IO.Directory.Exists(fullPath);
             intent.SetDataAndType(uri, isDirectory ? "resource/folder" : "application/octet-stream");
             intent.AddFlags(global::Android.Content.ActivityFlags.NewTask);
             intent.AddFlags(global::Android.Content.ActivityFlags.GrantReadUriPermission);
@@ -107,6 +109,33 @@ public sealed class AndroidShellLauncher : IShellLauncher
         {
             PCL.Core.Logging.LogWrapper.Warn("Shell", "打开路径失败：" + exception.Message);
             ShowCannotOpenDialog(path, isPublic);
+        }
+    }
+
+    private static bool TryOpenDirectoryWithDocumentsUi(string fullPath)
+    {
+        try
+        {
+            var relative = fullPath.Length > PrimaryStorageRoot.Length
+                ? fullPath[PrimaryStorageRoot.Length..].Trim('/')
+                : string.Empty;
+            var docId = "primary:" + relative;
+            var docUri = global::Android.Provider.DocumentsContract.BuildDocumentUri(
+                "com.android.externalstorage.documents",
+                docId);
+            if (docUri is null) return false;
+
+            var context = global::Android.App.Application.Context;
+            var intent = new global::Android.Content.Intent(global::Android.Content.Intent.ActionView);
+            intent.SetDataAndType(docUri, "vnd.android.document/directory");
+            intent.AddFlags(global::Android.Content.ActivityFlags.NewTask);
+            intent.AddFlags(global::Android.Content.ActivityFlags.GrantReadUriPermission);
+            context.StartActivity(intent);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
         }
     }
 
@@ -153,7 +182,7 @@ public sealed class AndroidShellLauncher : IShellLauncher
                         content,
                         string.Empty,
                         path),
-                    IsWarn = true,
+                    IsWarn = false,
                     Buttons = PCL.Core.UI.Dialogs.DialogButtons.Ok
                 });
         }

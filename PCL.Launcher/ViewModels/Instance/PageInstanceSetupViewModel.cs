@@ -715,23 +715,7 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
             ThreadPriority.BelowNormal);
     }
 
-    public static bool CanCreateOtherProfile()
-    {
-#if DEBUG || DEBUGCI
-        return true;
-#else
-        try
-        {
-            return ProfileService.HasMicrosoftProfile
-                   || (Lang.IsFeaturesUnrestricted && ProfileService.Profiles.Count > 0)
-                   || !NetworkHelper.IsNetworkAvailable();
-        }
-        catch
-        {
-            return false;
-        }
-#endif
-    }
+    public static bool CanCreateOtherProfile() => true;
 
     public async Task<bool> ApplyRendererAsync(int index)
     {

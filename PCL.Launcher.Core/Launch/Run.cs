@@ -459,6 +459,8 @@ public static partial class GameLaunch
         McLaunchLog($"已启动游戏进程：{startInfo.FileName}");
         // 每成功启动一次游戏 +1 次抽奖机会；状态文件写失败不影响启动。
         PCL.Core.Tools.Lottery.LotteryStore.RecordLaunch();
+        // 通知界面层：游戏进程已经起来，可用于「启动后最小化/隐藏启动器」等行为。
+        GameProcessStarted?.Invoke(gameProcess.Id);
         if (loader.IsAborted)
         {
             McLaunchLog("由于取消启动，已强制结束游戏进程");
@@ -530,6 +532,9 @@ public static partial class GameLaunch
 
     private static void _ApplyProcessPriority(Process gameProcess)
     {
+        // PriorityClass / PriorityBoostEnabled 只在 Windows 上有效，其它平台会抛 PlatformNotSupportedException。
+        if (!ApplicationRuntime.Current.Platform.Capabilities.SupportsProcessPriority) return;
+
         try
         {
             gameProcess.PriorityBoostEnabled = true;

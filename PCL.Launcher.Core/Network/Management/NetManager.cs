@@ -45,6 +45,10 @@ public sealed class NetManager
 
     public long Speed => DownloadResourceManager.DownloadSpeed;
 
+    /// <summary>供非 FileDownloader 的自定义下载流（如 Android JDK 安装器）向共享速度统计器上报已下载字节数。</summary>
+    public static void RecordDownloadedBytes(long bytes) =>
+        DownloadResourceManager.RecordDownloadedBytes(bytes);
+
     public int ConnectionCount => DownloadResourceManager.ActiveConnectionCount;
 
     [Obsolete("请使用 ConnectionCount。")] public int ThreadCount => ConnectionCount;

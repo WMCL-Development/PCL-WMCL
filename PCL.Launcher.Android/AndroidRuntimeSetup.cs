@@ -25,12 +25,16 @@ public static class AndroidRuntimeSetup
         if (_done) return;
         _done = true;
 
+        Step("platform-ui", AndroidComposition.Initialize);
+        Step("bootstrap", AndroidBootstrap.Initialize);
         Step("config", ConfigService.InitializeForHost);
         Step("logging", LogService.InitializeStandalone);
         Step("network", NetworkService.InitializeForHost);
-        Step("platform-ui", AndroidComposition.Initialize);
-        Step("bootstrap", AndroidBootstrap.Initialize);
-        Step("java", () => _ = InitializeJavaServiceAsync());
+        Step("java", () =>
+        {
+            JavaRuntimeInstaller.OnBytesDownloaded = PCL.Network.NetManager.RecordDownloadedBytes;
+            _ = InitializeJavaServiceAsync();
+        });
         Step("dialogs", () =>
         {
             PCL.Core.UI.Dialogs.DialogService.Instance.Presenter = new PCL.UI.DialogPresenter();

@@ -70,23 +70,72 @@ internal static class AndroidFilePicker
 
         try
         {
+            var safeName = string.IsNullOrWhiteSpace(fileName) ? "save.bin" : fileName.Trim();
             var intent = new Intent(Intent.ActionCreateDocument);
             intent.AddCategory(Intent.CategoryOpenable);
-            intent.SetType("*/*");
-            intent.PutExtra(Intent.ExtraTitle, fileName);
+            intent.SetType(InferMimeType(safeName));
+            intent.PutExtra(Intent.ExtraTitle, safeName);
             var activity = _activity;
             activity.RunOnUiThread(() =>
             {
-                try { activity.StartActivityForResult(intent, RequestSave); }
-                catch (Exception) { _saveTcs?.TrySetResult(""); }
+                try
+                {
+                    activity.StartActivityForResult(intent, RequestSave);
+                }
+                catch (Exception ex)
+                {
+                    PCL.Core.Logging.LogWrapper.Warn("AndroidFilePicker",
+                        $"启动系统保存文件对话框失败，回退到公共下载目录：{ex.Message}");
+                    _saveTcs?.TrySetResult(CreateFallbackSavePath(safeName));
+                }
             });
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            _saveTcs.TrySetResult("");
+            PCL.Core.Logging.LogWrapper.Warn("AndroidFilePicker", "准备保存文件失败：" + ex.Message);
+            _saveTcs.TrySetResult(CreateFallbackSavePath(fileName));
         }
 
         return _saveTcs.Task;
+    }
+
+    /// <summary>ACTION_CREATE_DOCUMENT 要求具体的 MIME 类型，不能使用 */* 通配符。</summary>
+    private static string InferMimeType(string fileName)
+    {
+        var ext = Path.GetExtension(fileName).ToLowerInvariant();
+        return ext switch
+        {
+            ".png" => "image/png",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".webp" => "image/webp",
+            ".gif" => "image/gif",
+            ".json" or ".mrpack" => "application/json",
+            ".zip" or ".jar" => "application/zip",
+            ".txt" or ".log" or ".md" => "text/plain",
+            _ => "application/octet-stream"
+        };
+    }
+
+    /// <summary>系统未提供 SAF 保存对话框时，回退保存到公共 Download/WMCL 目录。</summary>
+    private static string CreateFallbackSavePath(string fileName)
+    {
+        try
+        {
+            var safeName = string.IsNullOrWhiteSpace(fileName) ? "save.bin" : Path.GetFileName(fileName.Trim());
+            var dir = "/storage/emulated/0/Download/WMCL";
+            Directory.CreateDirectory(dir);
+            var baseName = Path.GetFileNameWithoutExtension(safeName);
+            var ext = Path.GetExtension(safeName);
+            var candidate = Path.Combine(dir, safeName);
+            for (var index = 1; File.Exists(candidate) && index < 1000; index++)
+                candidate = Path.Combine(dir, $"{baseName} ({index}){ext}");
+            return candidate;
+        }
+        catch (Exception ex)
+        {
+            PCL.Core.Logging.LogWrapper.Warn("AndroidFilePicker", "创建回退保存路径失败：" + ex.Message);
+            return "";
+        }
     }
 
     private static Task<string> PickFolderAsync()
@@ -241,21 +290,43 @@ internal static class AndroidFilePicker
             var resolver = _activity?.ContentResolver;
             if (resolver is null) return;
 
-            for (var i = 0; i < 150; i++)
+            long lastLength = -1;
+            DateTime lastWriteUtc = DateTime.MinValue;
+            var stableTicks = 0;
+
+            for (var i = 0; i < 200; i++)
             {
-                await Task.Delay(200).ConfigureAwait(false);
+                await Task.Delay(150).ConfigureAwait(false);
                 if (!File.Exists(tempPath)) continue;
+
+                var info = new FileInfo(tempPath);
+                if (info.Length <= 0) continue;
+
+                // 等到文件大小和修改时间连续两次稳定，避免在调用方还没写完时抢读导致写出 0 字节。
+                if (info.Length == lastLength && info.LastWriteTimeUtc == lastWriteUtc)
+                {
+                    stableTicks++;
+                    if (stableTicks < 2) continue;
+                }
+                else
+                {
+                    lastLength = info.Length;
+                    lastWriteUtc = info.LastWriteTimeUtc;
+                    stableTicks = 0;
+                    continue;
+                }
 
                 try
                 {
                     await using var input = File.OpenRead(tempPath);
-                    await using var output = resolver.OpenOutputStream(uri)
+                    await using var output = (resolver.OpenOutputStream(uri, "wt") ?? resolver.OpenOutputStream(uri))
                         ?? throw new IOException("无法打开目标文件");
                     await input.CopyToAsync(output).ConfigureAwait(false);
+                    await output.FlushAsync().ConfigureAwait(false);
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
-                    // 目标被占用等情况忽略
+                    PCL.Core.Logging.LogWrapper.Warn("AndroidFilePicker", "写回 SAF 目标文件失败：" + ex.Message);
                 }
                 finally
                 {
@@ -265,9 +336,9 @@ internal static class AndroidFilePicker
                 return;
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // ignore
+            PCL.Core.Logging.LogWrapper.Warn("AndroidFilePicker", "等待保存写入失败：" + ex.Message);
         }
     }
 

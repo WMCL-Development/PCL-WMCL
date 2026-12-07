@@ -67,6 +67,9 @@ public class MainActivity : AvaloniaMainActivity
     {
         try
         {
+            if (DesktopShell.TryCloseActiveFullScreen())
+                return;
+
             if (PCL.Navigation.PageRouter.CanGoBack)
             {
                 PCL.Navigation.PageRouter.Back();

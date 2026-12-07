@@ -186,7 +186,7 @@ internal sealed class MacOsShellIntegration : IPlatformShellIntegration
         appMenu.Add(
             _CreateMenuItem(
                 "Main.Menu.About",
-                () => _ShowPage(window, () => PageRouter.Navigate(PageIds.Setup, SubPageIds.SetupAbout))));
+                () => _ShowPage(window, () => PageRouter.Navigate(PageIds.More, SubPageIds.MoreAbout))));
         appMenu.Add(new NativeMenuItemSeparator());
         appMenu.Add(
             _CreateMenuItem(

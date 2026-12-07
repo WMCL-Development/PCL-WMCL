@@ -23,18 +23,27 @@ internal sealed class AndroidJavaRuntimeProvider : IJavaRuntimeProvider
         CancellationToken token)
     {
         var package = JavaRuntimePackage.Catalog[optionIndex];
+        JavaRuntimeInstaller.OnBytesDownloaded = PCL.Network.NetManager.RecordDownloadedBytes;
         progress("正在下载 " + package, 0);
         var root = AndroidJavaPaths.Runtimes(global::Android.App.Application.Context);
         var installer = new JavaRuntimeInstaller(root, _client);
         var installed = await installer.EnsureInstalledAsync(
             package,
             new InlineProgress<JavaInstallProgress>(value => progress(
-                value.Stage.ToString(),
+                StageLabel(value.Stage, package),
                 MapProgress(package, value))),
             token,
             package.ArchiveUris);
         return installed.JavaHome;
     }
+
+    private static string StageLabel(JavaInstallStage stage, JavaRuntimePackage package) => stage switch
+    {
+        JavaInstallStage.Downloading => "正在下载 " + package,
+        JavaInstallStage.Verifying => "正在校验 " + package,
+        JavaInstallStage.Extracting => "正在解压 " + package,
+        _ => package.ToString()
+    };
 
     /// <summary>
     /// Makes runtimes that are already on disk show up after an app update, without asking

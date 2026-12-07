@@ -25,6 +25,9 @@ internal sealed class JavaRuntimeInstaller
     private readonly string _root;
     private readonly HttpClient _client;
 
+    /// <summary>Optional hook fed with every downloaded byte chunk so the UI task manager can display live speed.</summary>
+    public static Action<long>? OnBytesDownloaded { get; set; }
+
     public JavaRuntimeInstaller(string root, HttpClient client)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(root);
@@ -156,6 +159,7 @@ internal sealed class JavaRuntimeInstaller
                     await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken)
                         .ConfigureAwait(false);
                     total += read;
+                    OnBytesDownloaded?.Invoke(read);
                     progress?.Report(new(JavaInstallStage.Downloading, total));
                 }
 

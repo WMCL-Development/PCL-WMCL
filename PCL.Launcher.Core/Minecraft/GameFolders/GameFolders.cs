@@ -62,8 +62,8 @@ public static class GameFolders
                 $"{cacheMcFolderList.Count} 个自定义文件夹，{originalMcFolderList.Count} 个原始文件夹");
 
             _MergeOriginalFolders(cacheMcFolderList, originalMcFolderList);
-            var fallbackFolder = _EnsureMinecraftFolder(cacheMcFolderList);
-            _SaveFolderConfig(cacheMcFolderList, fallbackFolder);
+            _SaveFolderConfig(cacheMcFolderList);
+            _EnsureMinecraftFolder(cacheMcFolderList);
 
             foreach (var folder in cacheMcFolderList)
                 McFolderLauncherProfilesJsonCreate(folder.Location);
@@ -219,12 +219,9 @@ public static class GameFolders
         }
     }
 
-    private static void _SaveFolderConfig(
-        List<McFolder> cacheMcFolderList,
-        McFolder? fallbackFolder)
+    private static void _SaveFolderConfig(List<McFolder> cacheMcFolderList)
     {
         var config = cacheMcFolderList
-            .Where(folder => !ReferenceEquals(folder, fallbackFolder))
             .Select(folder => $"{folder.Name}>{folder.Location}")
             .ToList();
         if (config.Count == 0)
@@ -232,20 +229,27 @@ public static class GameFolders
         States.Game.Folders = string.Join("|", config);
     }
 
-    private static McFolder? _EnsureMinecraftFolder(List<McFolder> cacheMcFolderList)
+    /// <summary>
+    ///     保证启动器默认游戏目录始终在列表里：用户添加别的文件夹后不会被顶掉，
+    ///     是否移除交给用户在界面上自己决定。
+    /// </summary>
+    private static void _EnsureMinecraftFolder(List<McFolder> cacheMcFolderList)
     {
-        if (cacheMcFolderList.Count != 0)
-            return null;
+        var defaultFolder = LauncherPaths.DefaultMinecraftDirectory + Path.DirectorySeparatorChar;
+        if (cacheMcFolderList.Any(folder =>
+                string.Equals(
+                    folder.Location.TrimEnd(Path.DirectorySeparatorChar),
+                    defaultFolder.TrimEnd(Path.DirectorySeparatorChar),
+                    StringComparison.Ordinal)))
+            return;
 
-        Directory.CreateDirectory(
-            Path.Combine(LauncherPaths.DefaultMinecraftDirectory, "versions"));
-        var fallbackFolder = McFolder.CreateBuiltin(
-            "Select.Folder.CurrentFolder",
-            LauncherPaths.DefaultMinecraftDirectory
-            + Path.DirectorySeparatorChar,
-            McFolder.Types.Original);
-        cacheMcFolderList.Add(fallbackFolder);
-        return fallbackFolder;
+        Directory.CreateDirectory(Path.Combine(LauncherPaths.DefaultMinecraftDirectory, "versions"));
+        cacheMcFolderList.Insert(
+            0,
+            McFolder.CreateBuiltin(
+                "Select.Folder.CurrentFolder",
+                defaultFolder,
+                McFolder.Types.Original));
     }
 
     /// <summary>为 Minecraft 文件夹创建 launcher_profiles.json 文件。</summary>

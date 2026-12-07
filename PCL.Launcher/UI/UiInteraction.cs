@@ -252,9 +252,20 @@ internal static class UiInteraction
             desktop.Shutdown();
     }
 
+    /// <summary>无桌面生命周期平台（如 Android）注册的重启回调。</summary>
+    public static Action? PlatformRestart { get; set; }
+
     /// <summary>更新完成后重启：交给生命周期在服务停止（含单实例锁释放）后以相同参数重新拉起当前可执行文件。</summary>
     internal static void Restart()
     {
+        if (PlatformRestart is not null)
+        {
+            PlatformRestart();
+            return;
+        }
+
+        if (OperatingSystem.IsAndroid()) return;
+
         try
         {
             Lifecycle.RequestRestartOnExit(_GetRestartArguments());
@@ -404,7 +415,7 @@ public sealed class UpdateUiBridge : IUpdateUi
 
     public void NavigateSetupUpdate()
     {
-        PageRouter.Navigate(PageIds.Setup, SubPageIds.SetupUpdate);
+        PageRouter.Navigate(PageIds.More, SubPageIds.MoreUpdate);
     }
 
     public void ShowUpdateRestartButton(string tooltipKey, params object?[] args)
@@ -753,7 +764,7 @@ public sealed class WatcherUiBridge : IWatcherUi
 
     public void ShowFeedback()
     {
-        PageRouter.Navigate(PageIds.Setup, SubPageIds.SetupFeedback);
+        PageRouter.Navigate(PageIds.More, SubPageIds.MoreFeedback);
     }
 
     public void ShowHint(string text, NotificationType type = NotificationType.Info)

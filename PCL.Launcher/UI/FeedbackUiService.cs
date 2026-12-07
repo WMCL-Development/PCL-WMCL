@@ -114,7 +114,7 @@ public static class FeedbackUiService
                         })
                     .ConfigureAwait(true);
                 if (unavailable.IsConfirmed)
-                    PageRouter.Navigate(PageIds.Setup, SubPageIds.SetupUpdate);
+                    PageRouter.Navigate(PageIds.More, SubPageIds.MoreUpdate);
                 return;
             }
 
@@ -158,7 +158,7 @@ public static class FeedbackUiService
                 Basics.OpenPath(logFolder);
             }
 
-            PageRouter.Navigate(PageIds.Setup, SubPageIds.SetupFeedback);
+            PageRouter.Navigate(PageIds.More, SubPageIds.MoreFeedback);
         }
         catch (Exception ex)
         {

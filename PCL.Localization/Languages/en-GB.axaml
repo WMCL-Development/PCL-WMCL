@@ -2963,7 +2963,7 @@
 
     <!-- Setup.Left -->
 
-    <sys:String x:Key="Setup.Left.Category.About">About</sys:String>
+    <sys:String x:Key="Setup.Left.Category.About">Other</sys:String>
     <sys:String x:Key="Setup.Left.Category.Game">Game</sys:String>
     <sys:String x:Key="Setup.Left.Category.Launcher">Launcher</sys:String>
     <sys:String x:Key="Setup.Left.Category.Tools">Tools</sys:String>
@@ -2986,6 +2986,7 @@
     <sys:String x:Key="Setup.Left.Item.Feedback">Feedback</sys:String>
     <sys:String x:Key="Setup.Left.Item.GameLink">Multiplayer</sys:String>
     <sys:String x:Key="Setup.Left.Item.GameManage">Management</sys:String>
+    <sys:String x:Key="Setup.Left.Item.Controls">Controls</sys:String>
     <sys:String x:Key="Setup.Left.Item.Java">Java</sys:String>
     <sys:String x:Key="Setup.Left.Item.Launch">Launch</sys:String>
     <sys:String x:Key="Setup.Left.Item.Log">Logs</sys:String>
@@ -3628,10 +3629,15 @@
     <sys:String x:Key="More.Help.Tools">Tools</sys:String>
     <sys:String x:Key="More.Help.Setup">Settings</sys:String>
     <sys:String x:Key="More.Help.Cli">Command line</sys:String>
+    <sys:String x:Key="More.Left.Tools">Tools</sys:String>
+    <sys:String x:Key="More.Left.Info">Info</sys:String>
     <sys:String x:Key="More.Left.Toolbox">Toolbox</sys:String>
     <sys:String x:Key="More.Left.About">About</sys:String>
     <sys:String x:Key="More.Left.Feedback">Feedback</sys:String>
     <sys:String x:Key="More.Left.Log">Logs</sys:String>
+    <sys:String x:Key="Launch.Account.ProfileSkin.Preview3D">3D Skin Preview</sys:String>
+    <sys:String x:Key="Setup.Language.Partial.Hint">This translation is incomplete; untranslated text falls back to English.</sys:String>
+    <sys:String x:Key="Setup.Language.PartialSuffix"> (Partial)</sys:String>
     <sys:String x:Key="Tools.Left.Utilities.Title">Toolbox</sys:String>
 
     <!-- Tools.GameLink -->

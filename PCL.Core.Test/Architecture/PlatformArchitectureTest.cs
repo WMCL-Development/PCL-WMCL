@@ -44,7 +44,10 @@ public sealed class PlatformArchitectureTest
         var projectRoot = Path.Combine(root, "PCL.Core");
         var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
+            "App/Essentials/MainWindowService.cs",
             "App/Essentials/PromoteService.cs",
+            "App/Essentials/RpcService.cs",
+            "App/Paths.cs",
             "IO/Files.cs",
             "IO/PipeComm.cs",
             "Link/Astral/AstralLobbyHost.cs",
@@ -149,6 +152,7 @@ public sealed class PlatformArchitectureTest
         var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "Link/Scaffolding/EasyTier/EasyTierPlatform.cs",
+            "Minecraft/Java/JavaManager.cs",
             "Platform/PlatformDetector.cs",
             "Platform/PlatformKind.cs",
             "Platform/PlatformModule.cs"

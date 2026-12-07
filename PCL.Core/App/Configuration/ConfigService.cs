@@ -333,15 +333,26 @@ public sealed partial class ConfigService
     private static bool _isConfigItemsInitialized;
 
     /// <summary>Host-owned initialization hook for platforms without the desktop lifecycle.</summary>
-    public static void InitializeForHost()
-    {
-        if (IsInitialized) return;
-        if (!Lifecycle.StartCustomService(new ConfigService()))
-            throw new InvalidOperationException("Config service could not be started");
-    }
+    public static void InitializeForHost() => Initialize();
 
     [LifecycleStart]
-    private static void _Start()
+    private static void _Start() => Initialize();
+
+    /// <summary>
+    ///     注册阶段：只枚举并登记配置项，不读配置文件、不建观察者。
+    ///     配置分组在静态构造时会查询配置项，无界面/Android 场景必须先调用本方法。重复调用安全。
+    /// </summary>
+    public static void BeginRegistration()
+    {
+        if (_isConfigItemsInitialized) return;
+        _InitializeConfigItems();
+        _isConfigItemsInitialized = true;
+    }
+
+    /// <summary>
+    ///     不依赖桌面生命周期的初始化入口：Android、命令行与测试可直接调用。重复调用安全。
+    /// </summary>
+    public static void Initialize()
     {
         if (IsInitialized) return;
 #if TRACE
@@ -352,9 +363,8 @@ public sealed partial class ConfigService
         try
         {
             Context.Trace("Initializing config items...");
-            _InitializeConfigItems();
+            BeginRegistration();
             Context.Debug($"Finished initialize {_Items.Count} item(s)");
-            _isConfigItemsInitialized = true;
             Context.Trace("Initializing providers...");
             _InitializeProviders();
             _isProvidersInitialized = true;
