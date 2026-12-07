@@ -263,12 +263,11 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
             var choice = await DialogService.Instance.ShowAsync(new SelectDialogRequest
             {
                 Title = Lang.Text("Setup.Java.Add.Download"),
-                Options = provider.Options.Select(text => new DialogOption { Text = text }).ToList()
+                Options = provider.Options.Select(text => new DialogOption { Text = text }).ToList(),
+                MultiSelect = true
             });
-            if (choice.IsCanceled || choice.SelectedIndex is not { } index) return;
-            await RunRuntimeTaskAsync(
-                Lang.Text("Setup.Java.Task.Download"),
-                async progress => await provider.InstallAsync(index, progress, CancellationToken.None));
+            if (choice.IsCanceled || choice.SelectedIndices is not { Count: > 0 } selected) return;
+            await DownloadProviderRuntimesAsync(provider, selected);
             return;
         }
 
@@ -327,6 +326,96 @@ public partial class PageSetupJava : MyPageRight, IRefreshable
         path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
         || path.EndsWith(".tar.xz", StringComparison.OrdinalIgnoreCase)
         || path.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Downloads one or more provider runtimes through the shared loader taskbar. Each
+    /// selected JDK is a separate step; the taskbar cancel button aborts the loader, whose
+    /// token is passed into the provider download so HTTP and unzip stop as well.
+    /// </summary>
+    private async Task DownloadProviderRuntimesAsync(
+        IJavaRuntimeProvider provider,
+        IReadOnlyList<int> selected)
+    {
+        var installed = new List<string>();
+        var combos = new List<Loading.LoaderCombo<object>>();
+        foreach (var option in selected)
+        {
+            var title = Lang.Text("Setup.Java.Task.Download") + " · " + provider.Options[option];
+            var task = new Loading.LoaderTask<int, int>(
+                title,
+                loader =>
+                {
+                    loader.DisplayNameFactory = () => provider.Options[option];
+                    var home = provider.InstallAsync(
+                            option,
+                            (stage, value) =>
+                            {
+                                _ = stage;
+                                // IsAborted compares Task.CurrentId and is only valid on
+                                // the loader's own worker thread; progress arrives from
+                                // async download continuations, where it would always be
+                                // true and every update would be ignored.
+                                loader.Progress = Math.Clamp(value, 0d, 1d);
+                            },
+                            loader.AbortedToken)
+                        .GetAwaiter().GetResult();
+                    lock (installed) installed.Add(home);
+                    loader.Progress = 1d;
+                })
+            {
+                ProgressWeight = 1d
+            };
+            var combo = new Loading.LoaderCombo<object>(title, [task])
+            {
+                RemainingFiles = 1
+            };
+            combos.Add(combo);
+            Loading.LoaderTaskbarAdd(combo);
+        }
+
+        BtnAdd.IsEnabled = false;
+        try
+        {
+            // Each selected JDK is its own top-level taskbar loader, so they download
+            // in parallel instead of one LoaderCombo running its children sequentially.
+            await Task.WhenAll(combos.Select(combo => combo.WaitForExitAsync()));
+            foreach (var combo in combos)
+                combo.RemainingFiles = 0;
+
+            foreach (var home in installed)
+            {
+                var javaExe = JavaExecutableLayout.GetJavaExePath(home);
+                if (provider.CreateEntry(javaExe) is { } entry)
+                {
+                    // Android cannot execute the downloaded java binary as a child
+                    // process, so its provider supplies the parsed entry directly.
+                    JavaRuntime.Javas.AddOrUpdate(entry);
+                    HintService.Show(Hints.Success(Lang.Text("Setup.Java.Added")));
+                }
+                else
+                {
+                    await AddAndReportAsync(javaExe);
+                }
+            }
+            _loader.Start(true, true);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ThreadInterruptedException)
+        {
+            HintService.Show(Hints.Info(Lang.Text("Common.Status.Cancelled")));
+        }
+        catch (Exception ex)
+        {
+            LauncherCommon.Log(ex, Lang.Text("Setup.Java.AddFailed"), LauncherLogLevel.Hint,
+                userSummary: Lang.Text("Setup.Java.AddFailed"));
+            HintService.Show(Hints.Error(Lang.Text("Setup.Java.AddFailed")));
+        }
+        finally
+        {
+            foreach (var combo in combos)
+                combo.RemainingFiles = 0;
+            BtnAdd.IsEnabled = true;
+        }
+    }
 
     private async Task RunRuntimeTaskAsync(string title, Func<Action<string, double>, Task<string>> work)
     {

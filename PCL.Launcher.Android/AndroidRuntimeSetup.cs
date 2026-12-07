@@ -30,7 +30,7 @@ public static class AndroidRuntimeSetup
         Step("network", NetworkService.InitializeForHost);
         Step("platform-ui", AndroidComposition.Initialize);
         Step("bootstrap", AndroidBootstrap.Initialize);
-        Step("java", () => _ = JavaService.InitializeForHostAsync());
+        Step("java", () => _ = InitializeJavaServiceAsync());
         Step("dialogs", () =>
         {
             PCL.Core.UI.Dialogs.DialogService.Instance.Presenter = new PCL.UI.DialogPresenter();
@@ -77,6 +77,20 @@ public static class AndroidRuntimeSetup
             .ApplyLanguageResources(
                 PCL.Core.App.Localization.LocalizationService.DefaultLanguageCode,
                 null);
+    }
+
+    private static async Task InitializeJavaServiceAsync()
+    {
+        try
+        {
+            await JavaService.InitializeForHostAsync().ConfigureAwait(false);
+            AndroidJavaRuntimeProvider.RegisterInstalledRuntimes();
+            AndroidBootstrap.Breadcrumb("bootstrap: Java 服务已就绪");
+        }
+        catch (Exception exception)
+        {
+            AndroidBootstrap.RecordFatal("JavaService", exception);
+        }
     }
 
     /// <summary>Activity 销毁时结束宿主循环。</summary>
