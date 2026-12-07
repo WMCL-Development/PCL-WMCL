@@ -188,6 +188,14 @@ public sealed class DesktopShell : UserControl, IFullScreenHost
         dialogLayer.Children.Add(dialogHost);
         form.Children.Add(dialogLayer);
 
+        // 为纯代码构造的外壳挂上 NameScope，避免任意控件调用 FindControl 时抛 Could not find parent name scope。
+        var nameScope = new NameScope();
+        NameScope.SetNameScope(this, nameScope);
+        nameScope.Register("PanHint", hintLayer);
+        nameScope.Register("PanDialogLayer", dialogLayer);
+        nameScope.Register("PanDialogHost", dialogHost);
+        nameScope.Register("BorDialogMask", dialogMask);
+
         // Android 没有窗口外框，内容直接铺满，圆角与边距只在桌面窗口上才有意义。
         var back = new Border
         {

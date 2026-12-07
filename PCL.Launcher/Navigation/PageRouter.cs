@@ -300,14 +300,15 @@ public static class PageRouter
 
     private static void FocusFirst(Control page)
     {
+        // 手机上不自动聚焦：避免无 NameScope 宿主抛异常，也防止进入带输入框的页面自动弹出输入法。
+        if (OperatingSystem.IsAndroid()) return;
+
         Dispatcher.UIThread.Post(
             () =>
             {
                 if (!page.IsEffectivelyVisible) return;
 
-                if (DialogService.Instance.HasPending
-                    || TopLevel.GetTopLevel(page)?.FindControl<Panel>("PanDialogLayer")
-                        is { IsVisible: true })
+                if (DialogService.Instance.HasPending || IsDialogLayerVisible(page))
                     return;
                 var target = page
                     .GetVisualDescendants()
@@ -330,6 +331,15 @@ public static class PageRouter
                     page.Focus();
             },
             DispatcherPriority.Loaded);
+    }
+
+    private static bool IsDialogLayerVisible(Control page)
+    {
+        if (TopLevel.GetTopLevel(page) is not { } topLevel) return false;
+        return topLevel
+            .GetVisualDescendants()
+            .OfType<Panel>()
+            .FirstOrDefault(panel => panel.Name == "PanDialogLayer") is { IsVisible: true };
     }
 
     private static void CancelPendingTransition()
