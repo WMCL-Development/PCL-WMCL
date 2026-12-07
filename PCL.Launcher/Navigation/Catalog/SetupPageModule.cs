@@ -55,7 +55,7 @@ public sealed class SetupPageModule : IPageModule
             "Setup.Left.Item.GameLink",
             "lucide/bubbles",
             "tools",
-            3,
+            4,
             (sp, _) => ActivatorUtilities.CreateInstance<PageSetupGameLink>(sp),
             () => !Config.Preference.Hide.SetupGameLink,
             reset: "Setup.Left.Reset.GameLink.Message"),
@@ -65,7 +65,7 @@ public sealed class SetupPageModule : IPageModule
             "Setup.Left.Item.Ui",
             "lucide/palette",
             "launcher",
-            4,
+            5,
             (sp, _) => ActivatorUtilities.CreateInstance<PageSetupUI>(sp),
             () => !Config.Preference.Hide.SetupUi,
             reset: "Setup.Left.Reset.Ui.Message"),
@@ -75,7 +75,7 @@ public sealed class SetupPageModule : IPageModule
             "Setup.Language.Title",
             "lucide/earth",
             "launcher",
-            5,
+            6,
             (sp, _) => ActivatorUtilities.CreateInstance<PageSetupLauncherLanguage>(sp),
             () => !Config.Preference.Hide.SetupLauncherLanguage,
             reset: "Setup.Left.Reset.Language.Message"),
@@ -85,47 +85,10 @@ public sealed class SetupPageModule : IPageModule
             "Setup.Left.Item.Misc",
             "lucide/monitor-cog",
             "launcher",
-            6,
+            7,
             (sp, _) => ActivatorUtilities.CreateInstance<PageSetupLauncherMisc>(sp),
             () => !Config.Preference.Hide.SetupLauncherMisc,
-            reset: "Setup.Left.Reset.Misc.Message"),
-        Sub(
-            PageIds.Setup,
-            SubPageIds.SetupAbout,
-            "Setup.Left.Item.About",
-            "lucide/info",
-            "about",
-            7,
-            (sp, _) => ActivatorUtilities.CreateInstance<PageSetupAbout>(sp),
-            () => !Config.Preference.Hide.SetupAbout),
-        Sub(
-            PageIds.Setup,
-            SubPageIds.SetupUpdate,
-            "Setup.Left.Item.Update",
-            "lucide/refresh-cw",
-            "about",
-            8,
-            (sp, _) => ActivatorUtilities.CreateInstance<PageSetupUpdate>(sp),
-            () => !Config.Preference.Hide.SetupUpdate),
-        Sub(
-            PageIds.Setup,
-            SubPageIds.SetupFeedback,
-            "Setup.Left.Item.Feedback",
-            "lucide/message-circle",
-            "about",
-            9,
-            (sp, _) => ActivatorUtilities.CreateInstance<PageSetupFeedback>(sp),
-            () => !Config.Preference.Hide.SetupFeedback,
-            true),
-        Sub(
-            PageIds.Setup,
-            SubPageIds.SetupLog,
-            "Setup.Left.Item.Log",
-            "lucide/scroll-text",
-            "about",
-            10,
-            (sp, _) => ActivatorUtilities.CreateInstance<PageSetupLog>(sp),
-            () => !Config.Preference.Hide.SetupLog)
+            reset: "Setup.Left.Reset.Misc.Message")
     ];
 
     public IReadOnlyList<PageDescriptor> Pages { get; } =
@@ -140,11 +103,20 @@ public sealed class SetupPageModule : IPageModule
             [
                 new PageGroupDescriptor("game", "Setup.Left.Category.Game", 0),
                 new PageGroupDescriptor("tools", "Setup.Left.Category.Tools", 1),
-                new PageGroupDescriptor("launcher", "Setup.Left.Category.Launcher", 2),
-                new PageGroupDescriptor("about", "Setup.Left.Category.About", 3)
+                new PageGroupDescriptor("launcher", "Setup.Left.Category.Launcher", 2)
             ],
             SetupSubPages,
-            (sp, descriptor) => ActivatorUtilities.CreateInstance<PageSetupHost>(sp, descriptor))
+            (sp, descriptor) => ActivatorUtilities.CreateInstance<PageSetupHost>(sp, descriptor)),
+        new(
+            PageIds.ControlsEditor,
+            "Setup.Controls.Edit",
+            "lucide/key-round",
+            null,
+            0d,
+            null,
+            [],
+            [],
+            (sp, _) => ActivatorUtilities.CreateInstance<PageSetupControlsEditorHost>(sp))
     ];
 
     public IReadOnlyList<MainTabDescriptor> MainTabs { get; } =
@@ -154,7 +126,7 @@ public sealed class SetupPageModule : IPageModule
             PageIds.Setup,
             "Main.Tab.Settings",
             "lucide/settings",
-            2,
+            3,
             1.1d)
         {
             IsVisible = () => HiddenFeatureState.ForceShow

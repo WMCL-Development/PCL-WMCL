@@ -23,11 +23,6 @@ public partial class PageSetupUpdate : MyPageRight
 
         ComboSystemUpdateChannel.SelectionChanged += async (_, _) =>
             await OnChannelChangedAsync();
-        TextMirrorCDK.TextChanged += (_, _) =>
-        {
-            if (!_reloading) ViewModel.MirrorChyanKey = TextMirrorCDK.Text ?? string.Empty;
-        };
-        BtnGetMirrorCDK.Click += (_, _) => Basics.OpenPath("https://mirrorchyan.com/");
         BtnCheckAgain.Click += async (_, _) => await ViewModel.CheckUpdateAsync();
         BtnChangelog.Click += (_, _) => PageSetupUpdateViewModel.OpenReleasesPage();
         BtnChangelogDetail.Click += async (_, _) => await ViewModel.ShowChangelogAsync();
@@ -76,7 +71,6 @@ public partial class PageSetupUpdate : MyPageRight
         try
         {
             ViewModel.Reload();
-            ViewModel.MirrorChyanKey = Config.Update.MirrorChyanKey;
             ComboSystemUpdateChannel.SelectedIndex = Math.Clamp(
                 (int)Config.Update.UpdateChannel,
                 0,

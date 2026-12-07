@@ -22,6 +22,7 @@ public static class PageIds
     public static readonly PageId Link = new("Link");
     public static readonly PageId More = new("More");
     public static readonly PageId Setup = new("Setup");
+    public static readonly PageId ControlsEditor = new("ControlsEditor");
     public static readonly PageId InstanceSelect = new("InstanceSelect");
     public static readonly PageId TaskManager = new("TaskManager");
     public static readonly PageId InstanceSetup = new("InstanceSetup");

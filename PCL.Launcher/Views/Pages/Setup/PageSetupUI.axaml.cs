@@ -73,6 +73,12 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
 
         SliderLauncherOpacity.getHintText =
             new Func<object, object>(PageSetupUIViewModel.FormatLauncherOpacityHint);
+        if (OperatingSystem.IsAndroid())
+        {
+            PanLauncherOpacity.IsVisible = false;
+            CheckLockWindowSize.IsVisible = false;
+            PanelBlur.IsVisible = false;
+        }
         SliderUiScale.getHintText =
             new Func<object, object>(value => $"{Convert.ToInt32(value) + 80}%");
         SliderBackgroundOpacity.getHintText =
@@ -181,7 +187,6 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
         ComboUiMotdFont.SelectionChanged += (_, _) =>
             WriteIfReady(() => Config.Preference.MotdFont = ComboUiMotdFont.SelectedFontTag);
 
-        BtnLauncherDonate.Click += (_, _) => Basics.OpenPath("https://afdian.com/a/LTCat");
         BtnLogoChange.Click += (_, _) => OnChangeLogo();
         BtnLogoDelete.Click += (_, _) => OnDeleteLogo();
         BtnBackgroundOpen.Click += (_, _) => OpenBackgroundFolder();

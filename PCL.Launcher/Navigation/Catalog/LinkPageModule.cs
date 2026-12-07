@@ -68,7 +68,7 @@ public sealed class LinkPageModule : IPageModule
             PageIds.Link,
             "Main.Tab.Link",
             "lucide/link-2",
-            3,
+            2,
             1.05d)
         {
             IsVisible = () => HiddenFeatureState.ForceShow

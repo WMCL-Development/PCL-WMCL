@@ -371,17 +371,6 @@ public partial class MainWindow : Window, IFullScreenHost
 
     private static void OpenHelp()
     {
-        try
-        {
-            Process.Start(
-                new ProcessStartInfo("https://www.bilibili.com/video/BV1uT4y1P7CX")
-                {
-                    UseShellExecute = true
-                });
-        }
-        catch (Exception ex)
-        {
-            Console.Error.WriteLine($"[UI] 打开帮助失败：{ex.Message}");
-        }
+        PageRouter.Navigate(PageIds.More, SubPageIds.MoreHelp);
     }
 }

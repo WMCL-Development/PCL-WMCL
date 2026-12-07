@@ -51,7 +51,7 @@ public sealed class PageCatalogTest
     public void SetupSubPagesShouldHaveUniqueIdsAndOrders()
     {
         var setup = PageCatalog.RequirePage(PageIds.Setup);
-        Assert.HasCount(12, setup.SubPages);
+        Assert.HasCount(8, setup.SubPages);
         Assert.HasCount(
             setup.SubPages.Count,
             setup
@@ -89,8 +89,10 @@ public sealed class PageCatalogTest
     {
         Assert.IsTrue(PageCatalog.TryParsePage("setup", out var page));
         Assert.AreEqual(PageIds.Setup, page);
-        Assert.IsTrue(PageCatalog.TryParseSubPage(PageIds.Setup, "SetupLog", out var subPage));
-        Assert.AreEqual(SubPageIds.SetupLog, subPage);
+        Assert.IsTrue(PageCatalog.TryParseSubPage(PageIds.More, "MoreLog", out var subPage));
+        Assert.AreEqual(SubPageIds.MoreLog, subPage);
+        Assert.IsTrue(PageCatalog.TryParseSubPage(PageIds.More, "MoreUpdate", out var updateSubPage));
+        Assert.AreEqual(SubPageIds.MoreUpdate, updateSubPage);
         Assert.IsFalse(PageCatalog.TryParsePage("not-a-page", out _));
         Assert.IsFalse(PageCatalog.TryParseSubPage(PageIds.Setup, "not-a-page", out _));
     }
