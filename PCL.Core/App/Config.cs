@@ -277,6 +277,21 @@ public static partial class Config
             [ConfigItem<int>("UiLauncherTransparent", 600, ConfigSource.Local)] public partial int WindowOpacity { get; set; }
 
             /// <summary>
+            /// 主题微调：色相偏移（0–100，50 为不变）。
+            /// </summary>
+            [ConfigItem<int>("UiThemeHueOffset", 50, ConfigSource.Local)] public partial int ThemeHueOffset { get; set; }
+
+            /// <summary>
+            /// 主题微调：明度偏移（0–100，50 为不变）。
+            /// </summary>
+            [ConfigItem<int>("UiThemeLightOffset", 50, ConfigSource.Local)] public partial int ThemeLightOffset { get; set; }
+
+            /// <summary>
+            /// 主题微调：色度偏移（0–100，50 为不变）。
+            /// </summary>
+            [ConfigItem<int>("UiThemeChromaOffset", 50, ConfigSource.Local)] public partial int ThemeChromaOffset { get; set; }
+
+            /// <summary>
             /// 自定义主题：色相 (H)。
             /// </summary>
             [ConfigItem<int>("UiLauncherHue", 180, ConfigSource.Local)] public partial int WindowHue { get; set; }
@@ -300,6 +315,15 @@ public static partial class Config
             /// 传说中的主题选择，但是没卵用。
             /// </summary>
             [ConfigItem<int>("UiLauncherTheme", 0, ConfigSource.Local)] public partial int ThemeSelected { get; set; }
+
+            /// <summary>自定义主题列表（JSON）。</summary>
+            [ConfigItem<string>("UiCustomThemes", "[]")] public partial string CustomThemes { get; set; }
+
+            /// <summary>浅色模式下最近选择的自定义主题名称。</summary>
+            [ConfigItem<string>("UiLightCustomTheme", "", ConfigSource.Local)] public partial string LightCustomTheme { get; set; }
+
+            /// <summary>深色模式下最近选择的自定义主题名称。</summary>
+            [ConfigItem<string>("UiDarkCustomTheme", "", ConfigSource.Local)] public partial string DarkCustomTheme { get; set; }
         }
 
         /// <summary>

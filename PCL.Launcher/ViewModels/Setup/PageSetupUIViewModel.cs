@@ -49,6 +49,15 @@ public partial class PageSetupUIViewModel : ViewModelBase
 
     [ObservableProperty] private int _launcherOpacity = Config.Preference.Theme.WindowOpacity;
 
+    /// <summary>主题微调：色相（0–100，50 为不变）。</summary>
+    [ObservableProperty] private int _themeHueOffset = Config.Preference.Theme.ThemeHueOffset;
+
+    /// <summary>主题微调：明度。</summary>
+    [ObservableProperty] private int _themeLightOffset = Config.Preference.Theme.ThemeLightOffset;
+
+    /// <summary>主题微调：色度。</summary>
+    [ObservableProperty] private int _themeChromaOffset = Config.Preference.Theme.ThemeChromaOffset;
+
     [ObservableProperty] private int _lightColorSelectedIndex = -1;
 
     [ObservableProperty] private string _logoText = string.Empty;
@@ -125,6 +134,27 @@ public partial class PageSetupUIViewModel : ViewModelBase
         if (!_reloading) Config.Preference.Theme.WindowOpacity = value;
     }
 
+    partial void OnThemeHueOffsetChanged(int value)
+    {
+        if (_reloading) return;
+        Config.Preference.Theme.ThemeHueOffset = Math.Clamp(value, 0, 100);
+        ThemeService.ApplyColorResources();
+    }
+
+    partial void OnThemeLightOffsetChanged(int value)
+    {
+        if (_reloading) return;
+        Config.Preference.Theme.ThemeLightOffset = Math.Clamp(value, 0, 100);
+        ThemeService.ApplyColorResources();
+    }
+
+    partial void OnThemeChromaOffsetChanged(int value)
+    {
+        if (_reloading) return;
+        Config.Preference.Theme.ThemeChromaOffset = Math.Clamp(value, 0, 100);
+        ThemeService.ApplyColorResources();
+    }
+
     partial void OnBackgroundOpacityChanged(int value)
     {
         if (!_reloading) Config.Preference.Background.WallpaperOpacity = value;
@@ -145,14 +175,21 @@ public partial class PageSetupUIViewModel : ViewModelBase
         if (!_reloading) Config.Preference.Music.Volume = value;
     }
 
+    /// <summary>内置主题数量（不含自定义主题）。</summary>
+    public int BuiltinThemeCount { get; set; } = 4;
+
     public void Reload(int themeColorCount = 4)
     {
         _reloading = true;
         try
         {
             var theme = Config.Preference.Theme;
-            var colorMax = Math.Max(0, themeColorCount - 1);
+            var builtinCount = Math.Max(1, Math.Min(themeColorCount, BuiltinThemeCount));
+            var colorMax = builtinCount - 1;
             LauncherOpacity = theme.WindowOpacity;
+            ThemeHueOffset = theme.ThemeHueOffset;
+            ThemeLightOffset = theme.ThemeLightOffset;
+            ThemeChromaOffset = theme.ThemeChromaOffset;
             DarkModeSelectedIndex = Math.Clamp((int)theme.ColorMode, 0, 2);
             LightColorSelectedIndex = Math.Clamp(
                 ThemePresetCatalog.IndexOf(theme.LightColor, Basics.IsAprilFool), 0, colorMax);

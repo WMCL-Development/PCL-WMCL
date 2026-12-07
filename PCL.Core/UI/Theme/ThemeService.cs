@@ -50,7 +50,8 @@ public sealed partial class ThemeService
                 }
 
                 // trigger color refresh
-                if (Lifecycle.CurrentState > LifecycleState.Loading)
+                // Android 没有桌面生命周期，CurrentState 会停留在 Loading，需要单独放行。
+                if (Lifecycle.CurrentState > LifecycleState.Loading || OperatingSystem.IsAndroid())
                     UiDispatcher.Post(() =>
                     {
                         ApplyColorResources();
@@ -154,6 +155,13 @@ public sealed partial class ThemeService
         else if (CurrentTheme == ColorTheme.HmclBlue) CurrentTheme = ColorTheme.CatBlue;
     }
 
+    /// <summary>按当前配置重新生成色板并通知界面刷新（不修改配色模式）。</summary>
+    public static void RefreshTheme()
+    {
+        ApplyColorResources();
+        ColorThemeChanged?.Invoke(CurrentTheme);
+    }
+
     /// <summary>刷新配色模式，若检测到当前配色模式有实际更改，则会触发主题刷新。</summary>
     public static void RefreshColorMode()
     {
@@ -162,13 +170,33 @@ public sealed partial class ThemeService
         Context.Info("正在更改配色模式");
         IsDarkMode = isDarkMode;
         _LogStatus();
-        if (Lifecycle.CurrentState > LifecycleState.Loading) UiDispatcher.Post(_RefreshAll);
+        if (Lifecycle.CurrentState > LifecycleState.Loading || OperatingSystem.IsAndroid())
+            UiDispatcher.Post(_RefreshAll);
     }
 
     /// <summary>获取当前色彩主题对应的各种参数。</summary>
     public static (int Hue, double LightAdjust, double ChromaAdjust) GetCurrentThemeArgs()
     {
-        return ThemePresetCatalog.ArgsOf(CurrentTheme);
+        return ApplyThemeTweaks(ThemePresetCatalog.ArgsOf(CurrentTheme));
+    }
+
+    /// <summary>
+    ///     把用户在「主题微调」里的三项偏移叠加到预设参数上。
+    ///     偏移量以 50 为中性点：色相 ±180°、明度 ±0.2、色度 ±0.3，避免拉出无法阅读的配色。
+    /// </summary>
+    private static (int Hue, double LightAdjust, double ChromaAdjust) ApplyThemeTweaks(
+        (int Hue, double LightAdjust, double ChromaAdjust) baseArgs)
+    {
+        var theme = Config.Preference.Theme;
+        var hueShift = (Math.Clamp(theme.ThemeHueOffset, 0, 100) - 50) * 3.6;
+        var lightShift = (Math.Clamp(theme.ThemeLightOffset, 0, 100) - 50) / 50d * 0.2;
+        var chromaShift = (Math.Clamp(theme.ThemeChromaOffset, 0, 100) - 50) / 50d * 0.3;
+
+        var hue = (int)Math.Round((baseArgs.Hue + hueShift) % 360);
+        if (hue < 0) hue += 360;
+        return (hue,
+            Math.Clamp(baseArgs.LightAdjust + lightShift, -1d, 1d),
+            Math.Clamp(baseArgs.ChromaAdjust + chromaShift, -1d, 1d));
     }
 
     private static double _AdjustLinear(double value, double adjustment)
