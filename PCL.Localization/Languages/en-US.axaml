@@ -52,6 +52,7 @@
     <sys:String x:Key="Common.Option.IDontKnow">I don't know</sys:String>
     <sys:String x:Key="Common.Option.No">No</sys:String>
     <sys:String x:Key="Common.Option.Yes">Yes</sys:String>
+    <sys:String x:Key="Common.State.Failed">Failed</sys:String>
     <sys:String x:Key="Common.State.Loading">Loading...</sys:String>
     <sys:String x:Key="Common.State.Unknown">Unknown</sys:String>
     <sys:String x:Key="Common.Status.Cancelled">Canceled!</sys:String>

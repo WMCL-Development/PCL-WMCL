@@ -52,6 +52,7 @@
     <sys:String x:Key="Common.Option.IDontKnow">我不知道</sys:String>
     <sys:String x:Key="Common.Option.No">否</sys:String>
     <sys:String x:Key="Common.Option.Yes">是</sys:String>
+    <sys:String x:Key="Common.State.Failed">失敗</sys:String>
     <sys:String x:Key="Common.State.Loading">載入中……</sys:String>
     <sys:String x:Key="Common.State.Unknown">未知</sys:String>
     <sys:String x:Key="Common.Status.Cancelled">已取消！</sys:String>
