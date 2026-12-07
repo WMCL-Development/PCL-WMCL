@@ -457,6 +457,8 @@ public static partial class GameLaunch
 
         gameProcess.Start();
         McLaunchLog($"已启动游戏进程：{startInfo.FileName}");
+        // 每成功启动一次游戏 +1 次抽奖机会；状态文件写失败不影响启动。
+        PCL.Core.Tools.Lottery.LotteryStore.RecordLaunch();
         if (loader.IsAborted)
         {
             McLaunchLog("由于取消启动，已强制结束游戏进程");
@@ -650,6 +652,8 @@ public static partial class GameLaunch
 
     private static void _ApplyLauncherVisibility()
     {
+        if (!ApplicationRuntime.Current.Platform.Capabilities.SupportsLauncherVisibility) return;
+
         switch (Config.Launch.LauncherVisibility)
         {
             case LauncherVisibility.ExitImmediately:
