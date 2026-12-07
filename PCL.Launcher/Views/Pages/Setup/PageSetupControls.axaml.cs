@@ -227,9 +227,11 @@ public partial class PageSetupControls : MyPageRight
         }
     }
 
-    private async void OnEditClick(object? sender, RoutedEventArgs e)
+    private void OnEditClick(object? sender, RoutedEventArgs e)
     {
         if (_selected is null) return;
+        var host = this.GetVisualAncestors().OfType<IFullScreenHost>().FirstOrDefault();
+        if (host is null) return;
         ApplyInfo();
         try
         {
@@ -239,19 +241,8 @@ public partial class PageSetupControls : MyPageRight
                 _selected.Json = root;
                 ControlLayoutStore.SetActive(_selected);
             };
-            var window = new Window
-            {
-                Title = "控制布局编辑器",
-                Width = 1100,
-                Height = 720,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Content = editor
-            };
-            editor.CloseRequested += window.Close;
-            if (TopLevel.GetTopLevel(this) is Window owner)
-                await window.ShowDialog(owner);
-            else
-                window.Show();
+            editor.CloseRequested += host.CloseFullScreen;
+            host.ShowFullScreen(editor);
         }
         catch (Exception exception)
         {

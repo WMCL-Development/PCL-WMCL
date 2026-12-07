@@ -21,7 +21,7 @@ namespace PCL.Views;
 /// 主窗口：承载标题栏、左右页面宿主、背景层、提示与弹窗层，并接管窗口级交互与退出流程。 页面由 <see cref="PageRouter" /> 按
 /// <see cref="IPageHost" /> 宿主挂载，窗口本身不感知具体页面。
 /// </summary>
-public partial class MainWindow : Window
+public partial class MainWindow : Window, IFullScreenHost
 {
     private const string LeftWidthAnimationKey = "MainWindow LeftChange";
 
@@ -110,6 +110,21 @@ public partial class MainWindow : Window
 #if DEBUG
         DebugPageSmoke.TryStart();
 #endif
+    }
+
+    /// <summary>Show a control as a full-window layer, hiding the normal shell.</summary>
+    public void ShowFullScreen(Control control)
+    {
+        PanFullScreen.Children.Clear();
+        PanFullScreen.Children.Add(control);
+        PanFullScreen.IsVisible = true;
+    }
+
+    /// <summary>Hide the full-window layer.</summary>
+    public void CloseFullScreen()
+    {
+        PanFullScreen.IsVisible = false;
+        PanFullScreen.Children.Clear();
     }
 
     /// <summary>绑定窗口上下文及其弹窗、提示呈现器。</summary>

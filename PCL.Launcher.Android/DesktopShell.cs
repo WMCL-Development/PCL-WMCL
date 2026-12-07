@@ -21,7 +21,7 @@ namespace PCL.Android;
 ///     （标题栏 / 左栏背景 / 左右栏宿主 / 浮动按钮 / 提示层 / 弹窗层），
 ///     窗口专属能力（最小化、关闭、拖动、背景层、缩放）在 Android 上不适用。
 /// </summary>
-public sealed class DesktopShell : UserControl
+public sealed class DesktopShell : UserControl, IFullScreenHost
 {
     private readonly Panel _fullScreen = new()
     {
@@ -204,6 +204,9 @@ public sealed class DesktopShell : UserControl
 
         ApplyUiScale(scaleHost);
 
+        // 设置页修改「界面缩放」后重新应用。
+        PCL.UI.UiScaleNotifier.Changed += () => Dispatcher.UIThread.Post(() => ApplyUiScale(scaleHost));
+
         // Avalonia 默认把安全区（含摄像头挖孔）作为 Padding 加到 TopLevel 子控件上，
         // 这里关掉，让内容真正铺满整屏。
         TopLevel.SetAutoSafeAreaPadding(this, false);
@@ -302,7 +305,7 @@ public sealed class DesktopShell : UserControl
     /// <summary>按设置里的「界面缩放」百分比缩放内容，默认 100%（不缩放）。</summary>
     private static void ApplyUiScale(LayoutTransformControl host)
     {
-        const double scale = 1d;
+        var scale = Math.Clamp(PCL.Core.App.Config.Preference.UiScalePercent, 80, 150) / 100d;
         host.LayoutTransform = Math.Abs(scale - 1d) < 0.01d
             ? null
             : new ScaleTransform(scale, scale);

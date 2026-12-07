@@ -58,6 +58,7 @@ public static class AndroidBootstrap
         _done = true;
 
         // 最先挂上崩溃钩子，保证后续任何异常都能落盘并弹出崩溃界面。
+        CrashHooks.ReportCrash = AndroidCrashDialog.Show;
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
             WriteCrash("UnhandledException", e.ExceptionObject as Exception);

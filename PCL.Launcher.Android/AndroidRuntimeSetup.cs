@@ -96,6 +96,7 @@ public static class AndroidRuntimeSetup
     /// <summary>Activity 销毁时结束宿主循环。</summary>
     public static void Shutdown()
     {
+        LogService.ShutdownStandalone();
         Host?.Shutdown();
     }
 

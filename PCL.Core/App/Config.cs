@@ -231,6 +231,11 @@ public static partial class Config
         [ConfigItem<bool>("UiLockWindowSize", false)] public partial bool LockWindowSize { get; set; }
 
         /// <summary>
+        /// 界面缩放百分比（80~150）。
+        /// </summary>
+        [ConfigItem<int>("UiScalePercent", 100, ConfigSource.Local)] public partial int UiScalePercent { get; set; }
+
+        /// <summary>
         /// 在启动游戏时显示你知道吗。
         /// </summary>
         [ConfigItem<bool>("UiShowLaunchingHint", true, ConfigSource.Local)] public partial bool ShowLaunchingHint { get; set; }

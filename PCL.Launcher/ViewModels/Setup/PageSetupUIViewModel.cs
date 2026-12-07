@@ -49,6 +49,15 @@ public partial class PageSetupUIViewModel : ViewModelBase
 
     [ObservableProperty] private int _launcherOpacity = Config.Preference.Theme.WindowOpacity;
 
+    /// <summary>界面缩放百分比（80~150）。</summary>
+    [ObservableProperty] private int _uiScalePercent = Config.Preference.UiScalePercent;
+
+    public int UiScaleOffset
+    {
+        get => Math.Clamp(UiScalePercent - 80, 0, 70);
+        set => UiScalePercent = Math.Clamp(value, 0, 70) + 80;
+    }
+
     /// <summary>主题微调：色相（0–100，50 为不变）。</summary>
     [ObservableProperty] private int _themeHueOffset = Config.Preference.Theme.ThemeHueOffset;
 
@@ -136,6 +145,13 @@ public partial class PageSetupUIViewModel : ViewModelBase
         if (!_reloading) Config.Preference.Theme.WindowOpacity = value;
     }
 
+    partial void OnUiScalePercentChanged(int value)
+    {
+        if (!_reloading) Config.Preference.UiScalePercent = Math.Clamp(value, 80, 150);
+        OnPropertyChanged(nameof(UiScaleOffset));
+        if (!_reloading) PCL.UI.UiScaleNotifier.Notify();
+    }
+
     partial void OnThemeHueOffsetChanged(int value)
     {
         if (_reloading) return;
@@ -189,6 +205,7 @@ public partial class PageSetupUIViewModel : ViewModelBase
             var builtinCount = Math.Max(1, Math.Min(themeColorCount, BuiltinThemeCount));
             var colorMax = builtinCount - 1;
             LauncherOpacity = theme.WindowOpacity;
+            UiScalePercent = Config.Preference.UiScalePercent;
             ThemeHueOffset = theme.ThemeHueOffset;
             ThemeLightOffset = theme.ThemeLightOffset;
             ThemeChromaOffset = theme.ThemeChromaOffset;

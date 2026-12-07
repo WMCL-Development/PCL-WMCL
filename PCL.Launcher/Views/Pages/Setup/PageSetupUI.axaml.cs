@@ -73,6 +73,8 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
 
         SliderLauncherOpacity.getHintText =
             new Func<object, object>(PageSetupUIViewModel.FormatLauncherOpacityHint);
+        SliderUiScale.getHintText =
+            new Func<object, object>(value => $"{Convert.ToInt32(value) + 80}%");
         SliderBackgroundOpacity.getHintText =
             new Func<object, object>(PageSetupUIViewModel.FormatBackgroundOpacityHint);
         SliderBackgroundBlur.getHintText =

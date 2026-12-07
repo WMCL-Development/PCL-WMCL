@@ -39,6 +39,27 @@
                                      Value="{Binding LauncherOpacity, Mode=TwoWay}" />
                     </Grid>
 
+                    <Grid Height="28"
+                          Margin="0,0,0,7">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"
+                                              SharedSizeGroup="Name1" />
+                            <ColumnDefinition Width="1*" />
+                            <ColumnDefinition Width="30" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="1*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock VerticalAlignment="Center"
+                                   Margin="0,0,20,0"
+                                   Text="{loc:Loc Setup.Ui.Basic.Scale}" />
+                        <ui:MySlider x:Name="SliderUiScale"
+                                     Grid.Column="1"
+                                     Grid.ColumnSpan="4"
+                                     MaxValue="70"
+                                     ValueByKey="10"
+                                     Value="{Binding UiScaleOffset, Mode=TwoWay}" />
+                    </Grid>
+
                     <Border x:Name="PanLauncherHide"
                             Margin="0,5,0,12"
                             CornerRadius="4"
