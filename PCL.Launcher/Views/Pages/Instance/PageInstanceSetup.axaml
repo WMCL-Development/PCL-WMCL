@@ -100,6 +100,15 @@
                                                IsSelected="True" />
                         </ui:MyComboBox>
                     </Grid>
+                    <ui:MyButton x:Name="BtnRepairVersion"
+                                 Height="35"
+                                 MinWidth="140"
+                                 Margin="0,12,0,0"
+                                 Padding="13,0"
+                                 HorizontalAlignment="Left"
+                                 Command="{Binding RepairVersionCommand}"
+                                 Text="{loc:Loc Instance.Setup.Repair.Button}"
+                                 ToolTip.Tip="{loc:Loc Instance.Setup.Repair.ToolTip}" />
                 </StackPanel>
             </ui:MyCard>
 

@@ -1454,6 +1454,12 @@
     <sys:String x:Key="Instance.Setup.FollowGlobal">Follow global settings</sys:String>
     <sys:String x:Key="Instance.Setup.Hint">These settings only apply to this game instance and do not affect other instances.</sys:String>
     <sys:String x:Key="Instance.Setup.Initialize.Success">Instance settings initialized!</sys:String>
+    <sys:String x:Key="Instance.Setup.Repair.Button">Check and repair</sys:String>
+    <sys:String x:Key="Instance.Setup.Repair.ToolTip">Verify instance files against the official manifest and download what is missing.</sys:String>
+    <sys:String x:Key="Instance.Setup.Repair.Healthy">Checked {0} files, all good</sys:String>
+    <sys:String x:Key="Instance.Setup.Repair.Found">{0} files missing, repairing…</sys:String>
+    <sys:String x:Key="Instance.Setup.Repair.Done">Repair finished, {0} files restored</sys:String>
+    <sys:String x:Key="Instance.Setup.Repair.Partial">Repair partially finished: {0} ok, {1} failed</sys:String>
     <sys:String x:Key="Instance.Setup.Memory.Used">Memory used</sys:String>
     <sys:String x:Key="Instance.Setup.OpenGlobalSettings">Global settings</sys:String>
 

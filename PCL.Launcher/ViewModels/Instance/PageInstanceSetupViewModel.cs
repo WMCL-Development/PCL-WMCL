@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
+using PCL.Core.Logging;
 using PCL.Core.Minecraft.Java;
 using PCL.Core.Minecraft.Java.UserPreference;
 using PCL.Core.Platform;
@@ -550,6 +551,35 @@ public partial class PageInstanceSetupViewModel : ViewModelBase
         RamHighWarningVisible = total > 0d && ramGame / total > 0.75d;
         RamCustomEnabled = MemorySolution == 1;
         RamInitialCustomEnabled = MemorySolution == 1 && !Config.Launch.LockMemory;
+    }
+
+    /// <summary>校验实例文件完整性，并按清单补齐缺失文件。</summary>
+    [RelayCommand]
+    public async Task RepairVersionAsync()
+    {
+        if (Instance is null) return;
+        try
+        {
+            var report = VersionIntegrityChecker.Check(Instance);
+            if (report.IsHealthy)
+            {
+                HintService.Show(Hints.Success(Lang.Text("Instance.Setup.Repair.Healthy", report.Checked)));
+                return;
+            }
+
+            HintService.Show(Hints.Info(Lang.Text("Instance.Setup.Repair.Found", report.Missing.Count)));
+            var results = await VersionRepairer.RepairAsync(report).ConfigureAwait(true);
+            var ok = results.Count(result => result.Success);
+            var failed = results.Count - ok;
+            HintService.Show(failed == 0
+                ? Hints.Success(Lang.Text("Instance.Setup.Repair.Done", ok))
+                : Hints.Error(Lang.Text("Instance.Setup.Repair.Partial", ok, failed)));
+        }
+        catch (Exception exception)
+        {
+            LogWrapper.Error(exception, "Instance", "修复实例失败");
+            HintService.Show(Hints.Error(exception.Message));
+        }
     }
 
     [RelayCommand]

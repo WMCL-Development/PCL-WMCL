@@ -1411,6 +1411,12 @@
     <sys:String x:Key="Instance.Setup.FollowGlobal">跟隨全域設定</sys:String>
     <sys:String x:Key="Instance.Setup.Hint">這些設定只對該遊戲實例生效，不影響其他實例。</sys:String>
     <sys:String x:Key="Instance.Setup.Initialize.Success">已初始化實例獨立設定！</sys:String>
+    <sys:String x:Key="Instance.Setup.Repair.Button">檢查並修復</sys:String>
+    <sys:String x:Key="Instance.Setup.Repair.ToolTip">依官方清單校驗實例檔案，缺少的會自動下載補齊。</sys:String>
+    <sys:String x:Key="Instance.Setup.Repair.Healthy">檢查 {0} 個檔案，全部正常</sys:String>
+    <sys:String x:Key="Instance.Setup.Repair.Found">發現 {0} 個檔案缺少，開始補齊…</sys:String>
+    <sys:String x:Key="Instance.Setup.Repair.Done">修復完成，已補齊 {0} 個檔案</sys:String>
+    <sys:String x:Key="Instance.Setup.Repair.Partial">修復部分完成：成功 {0}，失敗 {1}</sys:String>
     <sys:String x:Key="Instance.Setup.Memory.Used">已使用記憶體</sys:String>
     <sys:String x:Key="Instance.Setup.OpenGlobalSettings">全域設定</sys:String>
 

@@ -1454,6 +1454,12 @@
     <sys:String x:Key="Instance.Setup.FollowGlobal">跟随全局设置</sys:String>
     <sys:String x:Key="Instance.Setup.Hint">这些设置只对该游戏实例生效，不影响其他实例。</sys:String>
     <sys:String x:Key="Instance.Setup.Initialize.Success">已初始化实例独立设置！</sys:String>
+    <sys:String x:Key="Instance.Setup.Repair.Button">检查并修复</sys:String>
+    <sys:String x:Key="Instance.Setup.Repair.ToolTip">按官方清单校验实例文件，缺失的自动下载补齐。</sys:String>
+    <sys:String x:Key="Instance.Setup.Repair.Healthy">检查 {0} 个文件，全部正常</sys:String>
+    <sys:String x:Key="Instance.Setup.Repair.Found">发现 {0} 个文件缺失，开始补齐…</sys:String>
+    <sys:String x:Key="Instance.Setup.Repair.Done">修复完成，已补齐 {0} 个文件</sys:String>
+    <sys:String x:Key="Instance.Setup.Repair.Partial">修复部分完成：成功 {0}，失败 {1}</sys:String>
     <sys:String x:Key="Instance.Setup.Memory.Used">已使用内存</sys:String>
     <sys:String x:Key="Instance.Setup.OpenGlobalSettings">全局设置</sys:String>
 
