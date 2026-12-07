@@ -15,6 +15,8 @@ public readonly record struct PageId(string Value)
 public static class PageIds
 {
     public static readonly PageId Launch = new("Launch");
+    public static readonly PageId LaunchSkin = new("LaunchSkin");
+    public static readonly PageId LaunchSkinEditor = new("LaunchSkinEditor");
     public static readonly PageId Download = new("Download");
     public static readonly PageId Tools = new("Tools");
     public static readonly PageId Link = new("Link");

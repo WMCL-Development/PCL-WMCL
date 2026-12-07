@@ -16,7 +16,27 @@ public sealed class LaunchPageModule : IPageModule
             null,
             [],
             [],
-            (sp, _) => ActivatorUtilities.CreateInstance<PageLaunchHost>(sp))
+            (sp, _) => ActivatorUtilities.CreateInstance<PageLaunchHost>(sp)),
+        new(
+            PageIds.LaunchSkin,
+            "Launch.Skin.Title",
+            "lucide/shirt",
+            null,
+            0d,
+            null,
+            [],
+            [],
+            (sp, _) => ActivatorUtilities.CreateInstance<PageLaunchSkinHost>(sp)),
+        new(
+            PageIds.LaunchSkinEditor,
+            "Skin.Editor.Title",
+            "lucide/pencil",
+            null,
+            0d,
+            null,
+            [],
+            [],
+            (sp, _) => ActivatorUtilities.CreateInstance<PageLaunchSkinEditorHost>(sp))
     ];
 
     public IReadOnlyList<MainTabDescriptor> MainTabs { get; } =

@@ -465,5 +465,10 @@
     <sys:String x:Key="Setup.Ui.Theme.Delete.Message">Supprimer le thème « {0} » ?</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Delete.Button">Supprimer</sys:String>
     <sys:String x:Key="Setup.Ui.Theme.Deleted">Thème supprimé</sys:String>
+    <sys:String x:Key="Skin.Editor.Hue">Teinte</sys:String>
+    <sys:String x:Key="Skin.Editor.Alpha">Opacité {0:0} %</sys:String>
+    <sys:String x:Key="Skin.Editor.CommonColors">Couleurs courantes · Tons de peau</sys:String>
+    <sys:String x:Key="Skin.Editor.RecentColors">Couleurs récentes</sys:String>
+    <sys:String x:Key="Skin.Editor.Transparent">Transparent</sys:String>
 
 </ResourceDictionary>

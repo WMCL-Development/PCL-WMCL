@@ -61,6 +61,12 @@ public partial class PageLoginProfileSkin : LoginPageBase
 
     private async void ShowSkinPreview()
     {
+        if (OperatingSystem.IsAndroid())
+        {
+            PCL.Navigation.PageRouter.Navigate(PCL.Navigation.PageIds.LaunchSkin);
+            return;
+        }
+
         if (_skin.ViewModel.SkinTexture is not { } texture) return;
 
         var preview = new SkinModelPreview
@@ -147,6 +153,10 @@ public partial class PageLoginProfileSkin : LoginPageBase
             "Launch.Account.ProfileSkin.ChangeCape",
             "lucide/shirt",
             () => ViewModel.ChangeCapeCommand.Execute(null));
+        AddItem(
+            "Launch.Skin.Editor",
+            "lucide/pencil",
+            () => PCL.Navigation.PageRouter.Navigate(PCL.Navigation.PageIds.LaunchSkin));
 
         _btnSkin.ContextMenu = new ContextMenu
         {
