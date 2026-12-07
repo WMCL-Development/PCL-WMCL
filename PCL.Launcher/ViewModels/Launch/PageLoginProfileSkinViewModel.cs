@@ -71,7 +71,7 @@ public partial class PageLoginProfileSkinViewModel : ViewModelBase
         try
         {
             if (profile.ProfileType == ProfileType.Offline)
-                address = LaunchLoginHelper.GetOfflineSkinAddress(profile.Uuid);
+                address = LaunchLoginHelper.GetOfflineSkinAddress(profile);
             else
                 address = await Task.Run(() =>
                 {

@@ -11,6 +11,7 @@ using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.IO;
 using PCL.Core.Logging;
+using PCL.Core.Platform;
 using PCL.Core.UI;
 using PCL.Core.UI.Dialogs;
 using PCL.Core.UI.Hints;
@@ -264,12 +265,17 @@ public partial class PageToolsTestViewModel : ViewModelBase
         return (items, counts, icons);
     }
 
-    /// <summary>确保创造模式物品栏贴图已提取（首次会下载并解析客户端）。</summary>
+    /// <summary>确保创造模式物品栏贴图已提取（优先复用本地已安装客户端，缺失时再联网下载）。</summary>
     public async Task EnsureInventoryAssetsAsync()
     {
         if (PCL.Core.Minecraft.Assets.McAssetExtractor.HasCreativeInventory) return;
         try
         {
+            var directory = PCL.GameFolders.mcFolderSelected;
+            var extractedLocally = await Task.Run(() =>
+                PCL.Core.Minecraft.Assets.McAssetExtractor.TryExtractFromDirectory(directory)).ConfigureAwait(true);
+            if (extractedLocally) return;
+
             await PCL.Core.Minecraft.Assets.McAssetExtractor.EnsureAsync().ConfigureAwait(true);
         }
         catch (Exception exception)
@@ -453,8 +459,15 @@ public partial class PageToolsTestViewModel : ViewModelBase
     {
         RefreshDirectories();
         RefreshLottery();
-        // 崩溃测试对所有构建可见（手动触发崩溃用于验证崩溃报告）。
+        // 崩溃测试仅在调试构建或开启调试模式时显示，避免正式版误触。
+#if DEBUG
         CrashButtonVisible = true;
+#else
+        CrashButtonVisible = Config.Debug.Enabled;
+#endif
+        ShortcutVisible = !OperatingSystem.IsAndroid()
+            && (!ApplicationRuntime.IsInitialized
+                || ApplicationRuntime.Current.Platform.Capabilities.SupportsShortcutIcon);
         DownloadFolder = string.IsNullOrWhiteSpace(States.Tool.DownloadFolder)
             ? GetDefaultDownloadFolder()
             : States.Tool.DownloadFolder;
@@ -504,6 +517,16 @@ public partial class PageToolsTestViewModel : ViewModelBase
     [ObservableProperty] public partial bool CleanEnabled { get; set; } = true;
 
     [ObservableProperty] public partial bool CrashButtonVisible { get; set; }
+
+    [ObservableProperty] public partial bool ShortcutVisible { get; set; } = true;
+
+    public int TopRowColumns => ShortcutVisible ? 4 : 3;
+
+    public int BottomRowColumns => CrashButtonVisible ? 4 : 3;
+
+    partial void OnCrashButtonVisibleChanged(bool value) => OnPropertyChanged(nameof(BottomRowColumns));
+
+    partial void OnShortcutVisibleChanged(bool value) => OnPropertyChanged(nameof(TopRowColumns));
 
     [ObservableProperty] public partial bool DownloadOpenEnabled { get; set; }
 
@@ -1075,8 +1098,20 @@ public partial class PageToolsTestViewModel : ViewModelBase
         AchievementResourceStatus = Lang.Text("Tools.Test.Achievement.Resource.Preparing");
         try
         {
-            var progress = new Progress<string>(text => AchievementResourceStatus = text);
-            var ok = await PCL.Core.Minecraft.Assets.McAssetExtractor.EnsureAsync(progress).ConfigureAwait(true);
+            var directory = PCL.GameFolders.mcFolderSelected;
+            if (!PCL.Core.Minecraft.Assets.McAssetExtractor.IsReady)
+            {
+                await Task.Run(() =>
+                    PCL.Core.Minecraft.Assets.McAssetExtractor.TryExtractFromDirectory(directory)).ConfigureAwait(true);
+            }
+
+            var ok = PCL.Core.Minecraft.Assets.McAssetExtractor.IsReady;
+            if (!ok)
+            {
+                var progress = new Progress<string>(text => AchievementResourceStatus = text);
+                ok = await PCL.Core.Minecraft.Assets.McAssetExtractor.EnsureAsync(progress).ConfigureAwait(true);
+            }
+
             AchievementResourceStatus = ok
                 ? string.Empty
                 : Lang.Text("Tools.Test.Achievement.Resource.Failed");

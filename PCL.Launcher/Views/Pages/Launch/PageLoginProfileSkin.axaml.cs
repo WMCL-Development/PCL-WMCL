@@ -2,6 +2,8 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Input;
 using PCL.Core.App.Localization;
+using PCL.Core.Minecraft.Profile;
+using PCL.Core.Minecraft.Profile.Models;
 using PCL.UI.Controls;
 using PCL.UI.Controls.Skin;
 
@@ -46,15 +48,34 @@ public partial class PageLoginProfileSkin : LoginPageBase
         _skin.CapeRequested += (_, _) => ViewModel.ChangeCapeCommand.Execute(null);
         _skin.Click += (_, _) => ShowSkinPreview();
 
-        PointerEntered += (_, _) => AnimationService.Run(
-            new OpacityAnimation(_panButtons, 1d - _panButtons.Opacity, 120),
-            "PageLoginProfileSkin Button");
-        PointerExited += (_, _) =>
+        PointerEntered += (_, _) => ShowButtons();
+        PointerExited += (_, e) =>
         {
+            if (e.Pointer.Type != PointerType.Mouse)
+                return;
             if (IsPointerOver || IsMenuOpen())
                 return;
             HideButtons();
         };
+        PointerReleased += (_, e) =>
+        {
+            if (e.Pointer.Type == PointerType.Mouse || IsMenuOpen())
+                return;
+            var pos = e.GetPosition(_panButtons);
+            if (pos.X >= 0 && pos.Y >= 0 && pos.X <= _panButtons.Bounds.Width && pos.Y <= _panButtons.Bounds.Height)
+                return;
+            if (_panButtons.Opacity < 0.5d)
+                ShowButtons();
+            else
+                HideButtons();
+        };
+    }
+
+    private void ShowButtons()
+    {
+        AnimationService.Run(
+            new OpacityAnimation(_panButtons, 1d - _panButtons.Opacity, 120),
+            "PageLoginProfileSkin Button");
     }
 
     public PageLoginProfileSkinViewModel ViewModel { get; } = new();
@@ -136,27 +157,15 @@ public partial class PageLoginProfileSkin : LoginPageBase
     {
         var items = new List<MyMenuItem>();
 
+        // 精简菜单：皮肤管理与刷新头像；正版/外置账号走官方切换，离线账号在 Android 进皮肤管理子页。
         AddItem(
-            "Launch.Account.ProfileSkin.ChangeSkin",
+            "Launch.Skin.Title",
             "lucide/shirt",
-            () => ViewModel.ChangeSkinCommand.Execute(null));
-        _menuSave = AddItem(
-            "Launch.Account.ProfileSkin.SaveSkin",
-            "lucide/download",
-            () => ViewModel.SaveSkinCommand.Execute(null));
-        _menuSave.IsEnabled = ViewModel.CanSave;
+            OpenSkinPage);
         AddItem(
             "Launch.Account.ProfileSkin.RefreshSkin",
             "lucide/refresh-cw",
             () => ViewModel.RefreshSkinCommand.Execute(null));
-        AddItem(
-            "Launch.Account.ProfileSkin.ChangeCape",
-            "lucide/shirt",
-            () => ViewModel.ChangeCapeCommand.Execute(null));
-        AddItem(
-            "Launch.Skin.Editor",
-            "lucide/pencil",
-            () => PCL.Navigation.PageRouter.Navigate(PCL.Navigation.PageIds.LaunchSkin));
 
         _btnSkin.ContextMenu = new ContextMenu
         {
@@ -185,6 +194,26 @@ public partial class PageLoginProfileSkin : LoginPageBase
             items.Add(item);
             return item;
         }
+    }
+
+    private void OpenSkinPage()
+    {
+        var profile = ProfileService.Current;
+        if (profile?.ProfileType is ProfileType.Microsoft
+            or ProfileType.Authlib
+            or ProfileType.YggdrasilConnect)
+        {
+            ViewModel.ChangeSkinCommand.Execute(null);
+            return;
+        }
+
+        if (OperatingSystem.IsAndroid())
+        {
+            PCL.Navigation.PageRouter.Navigate(PCL.Navigation.PageIds.LaunchSkin);
+            return;
+        }
+
+        ViewModel.ChangeSkinCommand.Execute(null);
     }
 
     private void BuildEditMenu()

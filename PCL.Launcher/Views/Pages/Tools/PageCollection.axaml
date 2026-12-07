@@ -2,14 +2,23 @@
                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                 xmlns:ui="using:PCL.UI.Controls"
                 x:Class="PCL.Views.Pages.Tools.PageCollection">
-    <Grid>
-        <!-- 收藏库居中显示 -->
+    <Grid RowDefinitions="*,Auto" Margin="16,12">
+        <!-- 收藏库居中自适应显示，留出上下边距不顶边 -->
         <Border x:Name="PanContent"
+                Grid.Row="0"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center" />
 
+        <TextBlock x:Name="LabHover"
+                   Grid.Row="1"
+                   Margin="0,8,0,0"
+                   FontSize="12"
+                   Opacity="0.75"
+                   HorizontalAlignment="Center" />
+
         <!-- 加载遮罩：铺满内容区并居中显示加载动画 -->
         <Panel x:Name="PanMask"
+               Grid.RowSpan="2"
                IsVisible="False"
                Background="#B3FFFFFF">
             <StackPanel HorizontalAlignment="Center"

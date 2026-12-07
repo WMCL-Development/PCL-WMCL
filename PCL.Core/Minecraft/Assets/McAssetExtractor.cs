@@ -17,7 +17,8 @@ namespace PCL.Core.Minecraft.Assets;
 /// </summary>
 public static class McAssetExtractor
 {
-    private const string ManifestUrl = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
+    private const string MojangManifestUrl = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
+    private const string BmclManifestUrl = "https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json";
 
     public static string CacheRoot => Path.Combine(Paths.Data, "McAssets");
 
@@ -59,12 +60,87 @@ public static class McAssetExtractor
     /// <summary>创造模式滚动条贴图。</summary>
     public static string CreativeScrollerPath => Path.Combine(CacheRoot, "creative_scroller.png");
 
-    /// <summary>物品栏界面所需贴图是否齐全。</summary>
+    /// <summary>物品栏界面所需贴图是否齐全（提示框贴图在新版本才存在，不作为硬性门槛）。</summary>
     public static bool HasCreativeInventory =>
         File.Exists(CreativePanelPath) && File.Exists(CreativeScrollerPath) &&
         File.Exists(Path.Combine(CreativeTabDir, "top_selected_1.png")) &&
+        File.Exists(Path.Combine(CreativeTabDir, "top_selected_7.png")) &&
         File.Exists(Path.Combine(CreativeTabDir, "bottom_selected_1.png")) &&
-        File.Exists(TooltipBackgroundPath);
+        File.Exists(Path.Combine(CreativeTabDir, "bottom_selected_7.png"));
+
+    /// <summary>尝试从本地已安装的客户端 jar 中提取创造模式物品栏及基础贴图，避免重复联网下载。</summary>
+    public static bool TryExtractFromJar(string? jarPath)
+    {
+        if (string.IsNullOrWhiteSpace(jarPath) || !File.Exists(jarPath))
+            return false;
+
+        try
+        {
+            using var zip = ZipFile.OpenRead(jarPath);
+            if (zip.GetEntry("assets/minecraft/textures/gui/container/creative_inventory/tab_items.png") is null ||
+                zip.GetEntry("assets/minecraft/textures/gui/sprites/container/creative_inventory/scroller.png") is null ||
+                zip.GetEntry("assets/minecraft/textures/gui/sprites/container/creative_inventory/tab_top_selected_1.png") is null)
+                return false;
+
+            Directory.CreateDirectory(CacheRoot);
+            ExtractFromArchive(zip);
+            ClientJarPath ??= jarPath;
+            if (HasCreativeInventory)
+                LogWrapper.Info("Assets", "已从本地客户端提取物品栏贴图：" + jarPath);
+            return HasCreativeInventory;
+        }
+        catch (Exception exception)
+        {
+            LogWrapper.Warn("Assets", $"从本地客户端提取贴图失败（{jarPath}）：{exception.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>扫描缓存与已安装游戏目录，优先就地复用本地客户端 jar 提取贴图。</summary>
+    public static bool TryExtractFromDirectory(string? mcDirectory)
+    {
+        if (HasCreativeInventory) return true;
+
+        var cachedJar = ClientJarPath ?? FindCachedClientJar();
+        if (TryExtractFromJar(cachedJar))
+            return true;
+
+        if (string.IsNullOrWhiteSpace(mcDirectory))
+            return false;
+
+        var versionsDir = Path.Combine(mcDirectory, "versions");
+        if (!Directory.Exists(versionsDir))
+            return false;
+
+        try
+        {
+            var candidates = Directory.EnumerateDirectories(versionsDir)
+                .SelectMany(dir =>
+                {
+                    try
+                    {
+                        return Directory.EnumerateFiles(dir, "*.jar");
+                    }
+                    catch
+                    {
+                        return Enumerable.Empty<string>();
+                    }
+                })
+                .OrderByDescending(File.GetLastWriteTimeUtc);
+
+            foreach (var jarPath in candidates)
+            {
+                if (TryExtractFromJar(jarPath))
+                    return true;
+            }
+        }
+        catch (Exception exception)
+        {
+            LogWrapper.Warn("Assets", "扫描本地版本目录提取贴图失败：" + exception.Message);
+        }
+
+        return HasCreativeInventory;
+    }
 
     /// <summary>GNU Unifont 的十六进制点阵表，负责中文等非拉丁字形。</summary>
     public static string UnifontHexPath => Path.Combine(CacheRoot, "unifont.hex");
@@ -81,13 +157,18 @@ public static class McAssetExtractor
     {
         // 缓存齐全时直接复用已下载的客户端 jar，奖池等调用方需要它的路径。
         ClientJarPath ??= FindCachedClientJar();
+        if (!HasCreativeInventory && ClientJarPath is not null)
+            TryExtractFromJar(ClientJarPath);
         if (IsReady && HasUnifont && HasCreativeInventory) return true;
 
         Directory.CreateDirectory(CacheRoot);
-        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("PCL-WMCL/1.0");
 
         progress?.Report("正在获取版本清单…");
-        var manifest = JsonNode.Parse(await http.GetStringAsync(ManifestUrl, token).ConfigureAwait(false));
+        var manifestText = await GetStringWithMirrorAsync(http, MojangManifestUrl, BmclManifestUrl, token)
+            .ConfigureAwait(false);
+        var manifest = JsonNode.Parse(manifestText);
         var latest = manifest?["latest"]?["release"]?.ToString();
         if (string.IsNullOrWhiteSpace(latest))
             throw new InvalidDataException("版本清单里没有稳定版条目");
@@ -98,7 +179,9 @@ public static class McAssetExtractor
             throw new InvalidDataException("未找到稳定版 " + latest + " 的元数据地址");
 
         progress?.Report("正在读取 " + latest + " 的元数据…");
-        var versionJson = JsonNode.Parse(await http.GetStringAsync(versionUrl, token).ConfigureAwait(false));
+        var versionText = await GetStringWithMirrorAsync(http, versionUrl, ToBmclUrl(versionUrl), token)
+            .ConfigureAwait(false);
+        var versionJson = JsonNode.Parse(versionText);
         var clientUrl = versionJson?["downloads"]?["client"]?["url"]?.ToString();
         if (string.IsNullOrWhiteSpace(clientUrl))
             throw new InvalidDataException("元数据里没有客户端下载地址");
@@ -107,9 +190,8 @@ public static class McAssetExtractor
         if (!File.Exists(jarPath))
         {
             progress?.Report("正在下载客户端 " + latest + "…");
-            await using var stream = await http.GetStreamAsync(clientUrl, token).ConfigureAwait(false);
-            await using var file = File.Create(jarPath);
-            await stream.CopyToAsync(file, token).ConfigureAwait(false);
+            await DownloadFileWithMirrorAsync(http, clientUrl, ToBmclUrl(clientUrl), jarPath, token)
+                .ConfigureAwait(false);
         }
 
         progress?.Report("正在提取资源…");
@@ -129,7 +211,7 @@ public static class McAssetExtractor
             }
         }
         LogWrapper.Info("Assets", "已提取 Minecraft 资源：" + CacheRoot);
-        return IsReady;
+        return IsReady || HasCreativeInventory;
     }
 
     /// <summary>提取创造模式物品栏的面板、标签页与滚动条贴图。</summary>
@@ -170,29 +252,126 @@ public static class McAssetExtractor
         if (string.IsNullOrWhiteSpace(indexUrl))
             throw new InvalidDataException("元数据里没有资源索引地址");
 
-        var index = JsonNode.Parse(await http.GetStringAsync(indexUrl, token).ConfigureAwait(false));
+        var indexText = await GetStringWithMirrorAsync(http, indexUrl, ToBmclUrl(indexUrl), token)
+            .ConfigureAwait(false);
+        var index = JsonNode.Parse(indexText);
         var entry = (index?["objects"] as JsonObject)?
             .FirstOrDefault(pair => pair.Key.Contains("font/unifont", StringComparison.OrdinalIgnoreCase));
         var hash = entry?.Value?["hash"]?.ToString();
         if (string.IsNullOrWhiteSpace(hash))
             throw new InvalidDataException("资源索引里没有 unifont");
 
-        var url = "https://resources.download.minecraft.net/" + hash[..2] + "/" + hash;
-        await using var stream = await http.GetStreamAsync(url, token).ConfigureAwait(false);
-        using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
-        var hexEntry = archive.Entries.FirstOrDefault(item =>
-            item.Name.EndsWith(".hex", StringComparison.OrdinalIgnoreCase));
-        if (hexEntry is null) throw new InvalidDataException("unifont 包里没有 hex 文件");
+        var officialUrl = "https://resources.download.minecraft.net/" + hash[..2] + "/" + hash;
+        var mirrorUrl = "https://bmclapi2.bangbang93.com/assets/" + hash[..2] + "/" + hash;
+        var tempZip = Path.Combine(CacheRoot, "unifont.tmp");
+        try
+        {
+            await DownloadFileWithMirrorAsync(http, officialUrl, mirrorUrl, tempZip, token).ConfigureAwait(false);
+            await using var stream = File.OpenRead(tempZip);
+            using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+            var hexEntry = archive.Entries.FirstOrDefault(item =>
+                item.Name.EndsWith(".hex", StringComparison.OrdinalIgnoreCase));
+            if (hexEntry is null) throw new InvalidDataException("unifont 包里没有 hex 文件");
 
-        await using var target = File.Create(UnifontHexPath);
-        await using var source = hexEntry.Open();
-        await source.CopyToAsync(target, token).ConfigureAwait(false);
+            await using var target = File.Create(UnifontHexPath);
+            await using var source = hexEntry.Open();
+            await source.CopyToAsync(target, token).ConfigureAwait(false);
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(tempZip)) File.Delete(tempZip);
+            }
+            catch
+            {
+                // 忽略临时文件清理失败
+            }
+        }
+    }
+
+    private static string ToBmclUrl(string url) => url
+        .Replace("https://piston-meta.mojang.com/", "https://bmclapi2.bangbang93.com/", StringComparison.OrdinalIgnoreCase)
+        .Replace("https://piston-data.mojang.com/", "https://bmclapi2.bangbang93.com/", StringComparison.OrdinalIgnoreCase)
+        .Replace("https://launchermeta.mojang.com/", "https://bmclapi2.bangbang93.com/", StringComparison.OrdinalIgnoreCase)
+        .Replace("https://launcher.mojang.com/", "https://bmclapi2.bangbang93.com/", StringComparison.OrdinalIgnoreCase);
+
+    private static async Task<string> GetStringWithMirrorAsync(
+        HttpClient http,
+        string officialUrl,
+        string mirrorUrl,
+        CancellationToken token)
+    {
+        Exception? lastError = null;
+        foreach (var url in new[] { mirrorUrl, officialUrl }.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            try
+            {
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
+                cts.CancelAfter(TimeSpan.FromSeconds(20));
+                return await http.GetStringAsync(url, cts.Token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (!token.IsCancellationRequested)
+            {
+                lastError = ex;
+                LogWrapper.Warn("Assets", $"请求资源地址失败（{url}）：{ex.Message}");
+            }
+        }
+
+        throw lastError ?? new HttpRequestException("无法访问资源服务器");
+    }
+
+    private static async Task DownloadFileWithMirrorAsync(
+        HttpClient http,
+        string officialUrl,
+        string mirrorUrl,
+        string targetPath,
+        CancellationToken token)
+    {
+        Exception? lastError = null;
+        var tempPath = targetPath + ".part";
+        foreach (var url in new[] { mirrorUrl, officialUrl }.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            try
+            {
+                using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token)
+                    .ConfigureAwait(false);
+                response.EnsureSuccessStatusCode();
+                await using (var stream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false))
+                await using (var file = File.Create(tempPath))
+                {
+                    await stream.CopyToAsync(file, token).ConfigureAwait(false);
+                }
+
+                File.Move(tempPath, targetPath, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (!token.IsCancellationRequested)
+            {
+                lastError = ex;
+                LogWrapper.Warn("Assets", $"下载资源失败（{url}）：{ex.Message}");
+                try
+                {
+                    if (File.Exists(tempPath)) File.Delete(tempPath);
+                }
+                catch
+                {
+                    // 忽略清理失败
+                }
+            }
+        }
+
+        throw lastError ?? new HttpRequestException("无法下载资源文件");
     }
 
     private static void Extract(string jarPath)
     {
         using var zip = ZipFile.OpenRead(jarPath);
+        ExtractFromArchive(zip);
+    }
 
+    private static void ExtractFromArchive(ZipArchive zip)
+    {
         // 1.20.2 起弹窗背景改为精灵图，旧版本仍在 gui/toasts.png，两个路径都试。
         var toast = "assets/minecraft/textures/gui/sprites/toast/advancement.png";
         if (zip.GetEntry(toast) is null)

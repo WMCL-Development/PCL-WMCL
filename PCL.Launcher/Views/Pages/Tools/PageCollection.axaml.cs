@@ -29,13 +29,16 @@ public partial class PageCollection : MyPageRight
 
             var inventory = new McCreativeInventory
             {
-                Scale = 2,
-                Width = 390,
-                Height = 384,
-                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center
+                Scale = 3,
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
             };
             inventory.Items = items;
             inventory.SetLayout(counts, viewModel.CollectionTabIcons);
+            inventory.HoverChanged += (_, slot) =>
+                LabHover.Text = slot is null
+                    ? string.Empty
+                    : (slot.Owned ? slot.Name : slot.Name + "（未收集）");
 
             PanContent.Child = inventory;
         }

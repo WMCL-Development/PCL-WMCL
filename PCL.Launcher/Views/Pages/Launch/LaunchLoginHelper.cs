@@ -274,6 +274,15 @@ public static class LaunchLoginHelper
         return (a & 1) == 0 && (b & 1) == 0 && (c & 1) == 0 ? "Steve" : "Alex";
     }
 
+    public static string GetOfflineSkinAddress(McProfile profile)
+    {
+        if (string.Equals(profile.SkinHeadId, "Steve", StringComparison.OrdinalIgnoreCase))
+            return $"{LauncherPaths.ImageRoot}Skins/Steve.png";
+        if (string.Equals(profile.SkinHeadId, "Alex", StringComparison.OrdinalIgnoreCase))
+            return $"{LauncherPaths.ImageRoot}Skins/Alex.png";
+        return GetOfflineSkinAddress(profile.Uuid);
+    }
+
     public static string GetOfflineSkinAddress(string uuid)
     {
         var variant = GetSkinVariant(uuid);

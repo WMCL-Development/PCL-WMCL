@@ -112,14 +112,28 @@ public partial class SkinEditorPanel : UserControl
 
         try
         {
-            await using var output = File.Create(path);
-            bitmap.Save(output);
-            LabStatus.Text = Lang.Text("Launch.Skin.Saved");
+            var parentDir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrWhiteSpace(parentDir))
+                Directory.CreateDirectory(parentDir);
+
+            await using (var output = File.Create(path))
+            {
+                bitmap.Save(output);
+                await output.FlushAsync().ConfigureAwait(true);
+            }
+
+            var savedMsg = path.Contains("saf-save", StringComparison.OrdinalIgnoreCase)
+                ? Lang.Text("Launch.Skin.Saved")
+                : $"{Lang.Text("Launch.Skin.Saved")}：{path}";
+            LabStatus.Text = savedMsg;
+            PCL.Core.UI.Hints.HintService.Show(PCL.Core.UI.Hints.Hints.Success(savedMsg));
         }
         catch (Exception exception)
         {
             LogWrapper.Warn("Skin", "保存皮肤失败：" + exception.Message);
-            LabStatus.Text = Lang.Text("Launch.Skin.EditorFailed");
+            var errMsg = Lang.Text("Launch.Skin.EditorFailed");
+            LabStatus.Text = errMsg;
+            PCL.Core.UI.Hints.HintService.Show(PCL.Core.UI.Hints.Hints.Error(errMsg));
         }
     }
 }

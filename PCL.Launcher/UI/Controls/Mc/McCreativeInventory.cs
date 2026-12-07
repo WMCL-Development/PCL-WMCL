@@ -38,7 +38,8 @@ public sealed class McCreativeInventory : Control
     private const int IconReferenceSize = 32;
 
     /// <summary>标签栏右端对齐物品格右侧（9 格 × 18 + 左偏移 9）。</summary>
-    private const int TabStripWidth = SlotOriginX + Columns * SlotPitch;
+    /// <summary>单行标签栏宽度：与主面板同宽，避免右侧露出多余空白。</summary>
+    private const int TabStripWidth = PanelWidth;
 
     /// <summary>标签页图标尺寸：原版就是 16×16，源图 64×64 正好 4:1 整数缩放。</summary>
     private const int TabIconSize = 16;
@@ -154,27 +155,20 @@ public sealed class McCreativeInventory : Control
         }
     }
 
-    /// <summary>按可用宽度自动挑整数缩放倍率，保证整张面板放得下。</summary>
+    /// <summary>按可用宽高自适应缩放倍率，保证整张面板完整居中显示。</summary>
     protected override Size MeasureOverride(Size availableSize)
     {
-        var scale = Scale;
-        if (double.IsFinite(availableSize.Width) && availableSize.Width > 0)
-        {
-            var fit = (int)Math.Floor(availableSize.Width / PanelWidth);
-            scale = Math.Clamp(fit, 1, Scale);
-        }
-
-        if (double.IsFinite(availableSize.Height) && availableSize.Height > 0)
-        {
-            var extra = TabCount > TopTabCount ? TabLift : 0;
-            var fit = (int)Math.Floor(availableSize.Height / (PanelHeight + TabLift + extra));
-            scale = Math.Min(scale, Math.Clamp(fit, 1, Scale));
-        }
-
-        var tabsWidth = TabCount * TabWidth + 2;
         var hasBottom = TabCount > TopTabCount;
         var height = PanelHeight + TabLift + (hasBottom ? TabLift : 0);
-        return new Size(Math.Max(PanelWidth, tabsWidth) * scale, height * scale);
+        double scale = Scale;
+        if (double.IsFinite(availableSize.Width) && availableSize.Width > 0)
+            scale = Math.Min(scale, availableSize.Width / PanelWidth);
+
+        if (double.IsFinite(availableSize.Height) && availableSize.Height > 0)
+            scale = Math.Min(scale, availableSize.Height / height);
+
+        scale = Math.Clamp(scale, 1d, Scale);
+        return new Size(PanelWidth * scale, height * scale);
     }
 
     /// <summary>贴图被重新提取后调用，下一次渲染重新加载。</summary>
@@ -185,6 +179,8 @@ public sealed class McCreativeInventory : Control
         _scroller = null;
         Array.Clear(_tabSelected);
         Array.Clear(_tabUnselected);
+        Array.Clear(_bottomSelected);
+        Array.Clear(_bottomUnselected);
         _iconCache.Clear();
         InvalidateMeasure();
         InvalidateVisual();
@@ -236,27 +232,39 @@ public sealed class McCreativeInventory : Control
         var scale = RenderScale;
         var panelRect = new Rect(0, TabLift * scale, PanelWidth * scale, PanelHeight * scale);
 
-        DrawTabs(context, scale);
+        DrawTabs(context, scale, selectedOnly: false);
 
         if (_panel is not null)
+        {
             context.DrawImage(_panel,
                 new Rect(0, 0, PanelWidth, PanelHeight), panelRect);
+        }
         else
-            context.FillRectangle(new SolidColorBrush(Color.Parse("#FFC6C6C6")), panelRect);
+        {
+            DrawFallbackPanel(context, panelRect, scale);
+        }
 
+        DrawTabs(context, scale, selectedOnly: true);
         DrawSlots(context, scale);
         DrawScroller(context, scale);
     }
 
-    private void DrawTabs(DrawingContext context, double scale)
+    private void DrawTabs(DrawingContext context, double scale, bool selectedOnly)
     {
         var topCount = Math.Min(TopTabCount, TabCount);
         for (var i = 0; i < topCount; i++)
-            DrawTab(context, scale, i, topCount, true);
+        {
+            if ((i == SelectedTab) == selectedOnly)
+                DrawTab(context, scale, i, topCount, true);
+        }
 
         var bottomCount = Math.Max(0, TabCount - TopTabCount);
         for (var i = 0; i < bottomCount; i++)
-            DrawTab(context, scale, TopTabCount + i, bottomCount, false);
+        {
+            var tabIndex = TopTabCount + i;
+            if ((tabIndex == SelectedTab) == selectedOnly)
+                DrawTab(context, scale, tabIndex, bottomCount, false);
+        }
     }
 
     /// <summary>标签页底图形状：首尾用边角形状，中间统一用中间形状。</summary>
@@ -271,19 +279,21 @@ public sealed class McCreativeInventory : Control
     /// <summary>三段式拉伸：左右各 8px 保持原样，中间拉宽，避免像素画被整体拉变形。</summary>
     private static void DrawSliced(DrawingContext context, Bitmap bitmap, Rect target, double scale)
     {
-        const int cap = 8;
-        var source = new Rect(0, 0, TabSpriteWidth, TabHeight);
-        if (target.Width <= cap * 2 * scale)
+        var spriteW = bitmap.PixelSize.Width;
+        var spriteH = bitmap.PixelSize.Height;
+        var cap = Math.Min(8, spriteW / 3);
+        var source = new Rect(0, 0, spriteW, spriteH);
+        if (cap <= 0 || target.Width <= cap * 2 * scale)
         {
             context.DrawImage(bitmap, source, target);
             return;
         }
 
-        context.DrawImage(bitmap, new Rect(0, 0, cap, TabHeight),
+        context.DrawImage(bitmap, new Rect(0, 0, cap, spriteH),
             new Rect(target.X, target.Y, cap * scale, target.Height));
-        context.DrawImage(bitmap, new Rect(cap, 0, TabSpriteWidth - cap * 2, TabHeight),
+        context.DrawImage(bitmap, new Rect(cap, 0, spriteW - cap * 2, spriteH),
             new Rect(target.X + cap * scale, target.Y, target.Width - cap * 2 * scale, target.Height));
-        context.DrawImage(bitmap, new Rect(TabSpriteWidth - cap, 0, cap, TabHeight),
+        context.DrawImage(bitmap, new Rect(spriteW - cap, 0, cap, spriteH),
             new Rect(target.Right - cap * scale, target.Y, cap * scale, target.Height));
     }
 
@@ -307,8 +317,7 @@ public sealed class McCreativeInventory : Control
         if (bitmap is not null)
             DrawSliced(context, bitmap, rect, scale);
         else
-            context.FillRectangle(
-                new SolidColorBrush(Color.Parse(index == SelectedTab ? "#FF8B8B8B" : "#FF6E6E6E")), rect);
+            DrawFallbackTab(context, rect, index == SelectedTab, top, scale);
 
         var iconPath = index < _tabIconPaths.Count ? _tabIconPaths[index] : null;
         if (string.IsNullOrWhiteSpace(iconPath) || LoadIcon(iconPath) is not { } icon) return;
@@ -496,12 +505,65 @@ public sealed class McCreativeInventory : Control
         return (thumbTop, thumbHeight, trackTop, trackHeight);
     }
 
+    private static void DrawFallbackPanel(DrawingContext context, Rect panelRect, double scale)
+    {
+        var border = Math.Max(1, scale);
+        var bevel = Math.Max(2, scale * 2);
+        context.FillRectangle(new SolidColorBrush(Color.Parse("#FF000000")), panelRect);
+        var inner = panelRect.Deflate(border);
+        context.FillRectangle(new SolidColorBrush(Color.Parse("#FFC6C6C6")), inner);
+        // 顶部/左侧亮边与底部/右侧暗边，还原 Minecraft GUI 立体边框
+        context.FillRectangle(new SolidColorBrush(Color.Parse("#FFFFFFFF")),
+            new Rect(inner.X, inner.Y, inner.Width, bevel));
+        context.FillRectangle(new SolidColorBrush(Color.Parse("#FFFFFFFF")),
+            new Rect(inner.X, inner.Y, bevel, inner.Height));
+        context.FillRectangle(new SolidColorBrush(Color.Parse("#FF555555")),
+            new Rect(inner.X, inner.Bottom - bevel, inner.Width, bevel));
+        context.FillRectangle(new SolidColorBrush(Color.Parse("#FF555555")),
+            new Rect(inner.Right - bevel, inner.Y, bevel, inner.Height));
+    }
+
+    private static void DrawFallbackTab(
+        DrawingContext context,
+        Rect rect,
+        bool selected,
+        bool top,
+        double scale)
+    {
+        var border = Math.Max(1, scale);
+        var fill = selected ? "#FFC6C6C6" : "#FF8B8B8B";
+        context.FillRectangle(new SolidColorBrush(Color.Parse("#FF000000")), rect);
+        var inner = new Rect(
+            rect.X + border,
+            top ? rect.Y + border : rect.Y,
+            Math.Max(0, rect.Width - border * 2),
+            Math.Max(0, rect.Height - border));
+        context.FillRectangle(new SolidColorBrush(Color.Parse(fill)), inner);
+    }
+
     private void DrawScroller(DrawingContext context, double scale)
     {
-        if (_scroller is null) return;
-        var (thumbTop, thumbHeight, _, _) = ScrollerGeometry(scale);
-        context.DrawImage(_scroller, new Rect(0, 0, 12, 15),
-            new Rect((PanelWidth - 20) * scale, thumbTop, 12 * scale, thumbHeight));
+        var (thumbTop, thumbHeight, trackTop, trackHeight) = ScrollerGeometry(scale);
+        var x = (PanelWidth - 20) * scale;
+        var w = 12 * scale;
+        if (_scroller is not null)
+        {
+            context.DrawImage(_scroller, new Rect(0, 0, 12, 15),
+                new Rect(x, thumbTop, w, thumbHeight));
+            return;
+        }
+
+        // 贴图未就绪时绘制凹槽与滑块，保持与原版布局一致
+        context.FillRectangle(
+            new SolidColorBrush(Color.Parse("#FF8B8B8B")),
+            new Rect(x, trackTop, w, trackHeight));
+        var thumbRect = new Rect(x, thumbTop, w, thumbHeight);
+        context.FillRectangle(new SolidColorBrush(Color.Parse("#FFC6C6C6")), thumbRect);
+        var border = Math.Max(1, scale);
+        context.FillRectangle(new SolidColorBrush(Color.Parse("#FFFFFFFF")),
+            new Rect(thumbRect.X, thumbRect.Y, thumbRect.Width, border));
+        context.FillRectangle(new SolidColorBrush(Color.Parse("#FF555555")),
+            new Rect(thumbRect.X, thumbRect.Bottom - border, thumbRect.Width, border));
     }
 
     /// <summary>把滚动条上的位置换算成物品偏移量。</summary>

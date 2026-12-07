@@ -29,42 +29,54 @@
             </Grid>
         </Border>
 
-        <StackPanel Grid.Column="1" Margin="12,0,0,0" Spacing="8">
-            <TextBlock FontSize="15" FontWeight="SemiBold" Text="{loc:Loc Launch.Skin.Preview}" />
-            <StackPanel Orientation="Horizontal" Spacing="6">
-                <ui:MyButton x:Name="BtnFront" MinWidth="80" MinHeight="32" Padding="10,0" Text="{loc:Loc Launch.Skin.Front}" />
-                <ui:MyButton x:Name="BtnBack" MinWidth="80" MinHeight="32" Padding="10,0" Text="{loc:Loc Launch.Skin.Back}" />
-                <ui:MyButton x:Name="BtnReset" MinWidth="90" MinHeight="32" Padding="10,0" Text="{loc:Loc Launch.Skin.Reset}" />
-            </StackPanel>
+        <ui:MyScrollViewer Grid.Column="1"
+                           Margin="12,0,0,0"
+                           HorizontalScrollBarVisibility="Disabled"
+                           VerticalScrollBarVisibility="Auto">
+            <ui:MyCard VerticalAlignment="Top">
+                <StackPanel Margin="18,16" Spacing="8">
+                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="{loc:Loc Launch.Skin.Preview}" />
+                    <Grid ColumnDefinitions="Auto,6,Auto,6,Auto,6,*">
+                        <ui:MyButton x:Name="BtnFront" Grid.Column="0" MinWidth="66" MinHeight="32" Padding="10,0" Text="{loc:Loc Launch.Skin.Front}" />
+                        <ui:MyButton x:Name="BtnBack" Grid.Column="2" MinWidth="66" MinHeight="32" Padding="10,0" Text="{loc:Loc Launch.Skin.Back}" />
+                        <ui:MyButton x:Name="BtnReset" Grid.Column="4" MinWidth="82" MinHeight="32" Padding="10,0" Text="{loc:Loc Launch.Skin.Reset}" />
+                        <ui:MyComboBox x:Name="ComboModel"
+                                       Grid.Column="6"
+                                       Height="32"
+                                       HorizontalAlignment="Stretch"
+                                       SelectedIndex="0">
+                            <ui:MyComboBoxItem Content="Auto" Tag="auto" />
+                            <ui:MyComboBoxItem Content="Steve" Tag="steve" />
+                            <ui:MyComboBoxItem Content="Alex" Tag="alex" />
+                        </ui:MyComboBox>
+                    </Grid>
 
-            <TextBlock x:Name="LabLocal"
-                       Margin="0,8,0,0"
-                       FontSize="13"
-                       Text="{loc:Loc Launch.Skin.LocalFile}" />
-            <ui:MyButton x:Name="BtnPickSkin" HorizontalAlignment="Stretch" MinHeight="34" Padding="10,0"
-                         Text="{loc:Loc Launch.Skin.PickSkin}" />
+                    <TextBlock x:Name="LabLocal"
+                               Margin="0,6,0,0"
+                               FontSize="13"
+                               Text="{loc:Loc Launch.Skin.LocalFile}" />
+                    <Grid ColumnDefinitions="*,6,*">
+                        <ui:MyButton x:Name="BtnPickSkin" Grid.Column="0" HorizontalAlignment="Stretch" MinHeight="34" Padding="10,0"
+                                     Text="{loc:Loc Launch.Skin.PickSkin}" />
+                        <ui:MyButton x:Name="BtnSaveSkin" Grid.Column="2" HorizontalAlignment="Stretch" MinHeight="34" Padding="10,0"
+                                     Text="{loc:Loc Launch.Skin.SaveAs}" />
+                    </Grid>
 
-            <TextBlock x:Name="LabAccount"
-                       Margin="0,8,0,0"
-                       FontSize="13"
-                       Text="{loc:Loc Launch.Skin.Account}" />
-            <ui:MyButton x:Name="BtnUploadSkin" HorizontalAlignment="Stretch" MinHeight="34" Padding="10,0"
-                         Text="{loc:Loc Launch.Skin.UploadSkin}" />
-            <ui:MyButton x:Name="BtnSaveSkin" HorizontalAlignment="Stretch" MinHeight="34" Padding="10,0"
-                         Text="{loc:Loc Launch.Skin.SaveAs}" />
+                    <TextBlock x:Name="LabAccount"
+                               Margin="0,6,0,0"
+                               FontSize="13"
+                               Text="{loc:Loc Launch.Skin.Account}" />
+                    <ui:MyButton x:Name="BtnUploadSkin" HorizontalAlignment="Stretch" MinHeight="34" Padding="10,0"
+                                 Text="{loc:Loc Launch.Skin.UploadSkin}" />
 
-            <TextBlock x:Name="LabEditor"
-                       Margin="0,8,0,0"
-                       FontSize="13"
-                       Text="{loc:Loc Launch.Skin.Editor}" />
-            <ui:MyButton x:Name="BtnOpenEditor" HorizontalAlignment="Stretch" MinHeight="34" Padding="10,0"
-                         Text="{loc:Loc Launch.Skin.OpenEditor}" />
-
-            <TextBlock x:Name="LabStatus"
-                       Margin="0,8,0,0"
-                       FontSize="12"
-                       TextWrapping="Wrap"
-                       Opacity="0.75" />
-        </StackPanel>
+                    <TextBlock x:Name="LabEditor"
+                               Margin="0,6,0,0"
+                               FontSize="13"
+                               Text="{loc:Loc Launch.Skin.Editor}" />
+                    <ui:MyButton x:Name="BtnOpenEditor" HorizontalAlignment="Stretch" MinHeight="34" Padding="10,0"
+                                 Text="{loc:Loc Launch.Skin.OpenEditor}" />
+                </StackPanel>
+            </ui:MyCard>
+        </ui:MyScrollViewer>
     </Grid>
 </UserControl>

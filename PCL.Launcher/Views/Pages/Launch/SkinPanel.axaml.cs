@@ -11,6 +11,7 @@ using PCL.Core.Logging;
 using PCL.Core.Minecraft.Profile;
 using PCL.Core.Minecraft.Profile.Models;
 using PCL.Core.UI;
+using PCL.Core.UI.Hints;
 using PCL.UI.Controls.Skin;
 
 namespace PCL.Views.Pages.Launch;
@@ -23,6 +24,8 @@ public partial class SkinPanel : UserControl
 {
     private readonly SkinModelPreview _model;
     private string? _localSkinPath;
+    private bool _hasCustomSkin;
+    private bool _updatingModelCombo;
 
     public SkinPanel()
     {
@@ -47,6 +50,7 @@ public partial class SkinPanel : UserControl
         BtnPickSkin.Click += async (_, _) => await PickSkinAsync().ConfigureAwait(true);
         BtnUploadSkin.Click += async (_, _) => await UploadSkinAsync().ConfigureAwait(true);
         BtnSaveSkin.Click += async (_, _) => await SaveSkinAsync().ConfigureAwait(true);
+        ComboModel.SelectionChanged += OnModelSelectionChanged;
 
         BtnOpenEditor.Click += (_, _) => OpenEditor();
 
@@ -63,15 +67,19 @@ public partial class SkinPanel : UserControl
         var profile = ProfileService.Current;
         if (profile is null)
         {
-            LabStatus.Text = Lang.Text("Launch.Skin.NoAccount");
+            LabAccount.IsVisible = false;
+            BtnUploadSkin.IsVisible = false;
             return;
         }
 
+        var canUpload = profile.ProfileType != ProfileType.Offline;
+        LabAccount.IsVisible = canUpload;
+        BtnUploadSkin.IsVisible = canUpload;
         IsEnabled = false;
         try
         {
             var address = profile.ProfileType == ProfileType.Offline
-                ? LaunchLoginHelper.GetOfflineSkinAddress(profile.Uuid)
+                ? LaunchLoginHelper.GetOfflineSkinAddress(profile)
                 : await Task.Run(() =>
                 {
                     try
@@ -81,22 +89,36 @@ public partial class SkinPanel : UserControl
                     catch (Exception ex)
                     {
                         LogWrapper.Warn("Skin", $"获取在线皮肤失败：{profile.UserName}：{ex.Message}");
-                        return LaunchLoginHelper.GetOfflineSkinAddress(profile.Uuid);
+                        return LaunchLoginHelper.GetOfflineSkinAddress(profile);
                     }
                 }).ConfigureAwait(true);
 
-            if (string.IsNullOrWhiteSpace(address) || !File.Exists(address))
+            if (string.IsNullOrWhiteSpace(address))
+                return;
+
+            Bitmap bitmap;
+            if (address.StartsWith("avares://", StringComparison.OrdinalIgnoreCase))
             {
-                LabStatus.Text = Lang.Text("Launch.Skin.NoAccount");
+                await using var assetStream = Avalonia.Platform.AssetLoader.Open(new Uri(address));
+                bitmap = new Bitmap(assetStream);
+                _localSkinPath = null;
+                _hasCustomSkin = false;
+            }
+            else if (File.Exists(address))
+            {
+                using var stream = File.OpenRead(address);
+                bitmap = new Bitmap(stream);
+                _localSkinPath = address;
+                _hasCustomSkin = true;
+            }
+            else
+            {
                 return;
             }
 
-            using var stream = File.OpenRead(address);
-            var bitmap = new Bitmap(stream);
             _model.Skin = bitmap;
             _model.Variant = SkinModelDetector.Detect(bitmap);
-            _localSkinPath = address;
-            LabStatus.Text = string.Empty;
+            SetComboIndexSilently(ResolveInitialComboIndex(profile, _hasCustomSkin));
         }
         catch (Exception exception)
         {
@@ -105,6 +127,31 @@ public partial class SkinPanel : UserControl
         finally
         {
             IsEnabled = true;
+        }
+    }
+
+    private static int ResolveInitialComboIndex(McProfile profile, bool hasCustomSkin)
+    {
+        if (hasCustomSkin || profile.ProfileType != ProfileType.Offline)
+            return 0; // Auto
+
+        if (string.Equals(profile.SkinHeadId, "Steve", StringComparison.OrdinalIgnoreCase))
+            return 1;
+        if (string.Equals(profile.SkinHeadId, "Alex", StringComparison.OrdinalIgnoreCase))
+            return 2;
+        return 0;
+    }
+
+    private void SetComboIndexSilently(int index)
+    {
+        _updatingModelCombo = true;
+        try
+        {
+            ComboModel.SelectedIndex = index;
+        }
+        finally
+        {
+            _updatingModelCombo = false;
         }
     }
 
@@ -118,16 +165,17 @@ public partial class SkinPanel : UserControl
         try
         {
             _localSkinPath = path;
+            _hasCustomSkin = true;
             using var stream = File.OpenRead(path);
             var bitmap = new Bitmap(stream);
             _model.Skin = bitmap;
             _model.Variant = SkinModelDetector.Detect(bitmap);
-            LabStatus.Text = string.Empty;
+            SetComboIndexSilently(0);
         }
         catch (Exception exception)
         {
             LogWrapper.Warn("Skin", "加载皮肤失败：" + exception.Message);
-            LabStatus.Text = Lang.Text("Tools.Test.Avatar.LoadFailed");
+            HintService.Show(Hints.Error(Lang.Text("Tools.Test.Avatar.LoadFailed")));
         }
     }
 
@@ -136,7 +184,7 @@ public partial class SkinPanel : UserControl
         var profile = ProfileService.Current;
         if (profile is null || _localSkinPath is null)
         {
-            LabStatus.Text = Lang.Text("Launch.Skin.NeedLocalFile");
+            HintService.Show(Hints.Warning(Lang.Text("Launch.Skin.NeedLocalFile")));
             return;
         }
 
@@ -146,53 +194,149 @@ public partial class SkinPanel : UserControl
             if (!string.IsNullOrWhiteSpace(profile.Server))
                 Basics.OpenUrl(profile.Server.TrimEnd('/') + "/user/closet");
             else
-                LabStatus.Text = Lang.Text("Launch.Skin.Unsupported");
+                HintService.Show(Hints.Warning(Lang.Text("Launch.Skin.Unsupported")));
             return;
         }
 
         if (string.IsNullOrWhiteSpace(profile.AccessToken))
         {
-            LabStatus.Text = Lang.Text("Launch.Skin.NeedLogin");
+            HintService.Show(Hints.Warning(Lang.Text("Launch.Skin.NeedLogin")));
             return;
         }
 
-        LabStatus.Text = Lang.Text("Launch.Skin.Uploading");
+        HintService.Show(Hints.Info(Lang.Text("Launch.Skin.Uploading")));
         var ok = await MinecraftSkinService
             .UploadSkinAsync(profile.AccessToken, MinecraftSkinService.ReadPng(_localSkinPath),
                 _model.Variant)
             .ConfigureAwait(true);
 
-        LabStatus.Text = Lang.Text(ok ? "Launch.Skin.Uploaded" : "Launch.Skin.UploadFailed");
+        HintService.Show(ok
+            ? Hints.Success(Lang.Text("Launch.Skin.Uploaded"))
+            : Hints.Error(Lang.Text("Launch.Skin.UploadFailed")));
+    }
+
+    private void OnModelSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_updatingModelCombo) return;
+        var index = ComboModel.SelectedIndex;
+        if (index < 0) return;
+
+        if (_hasCustomSkin)
+        {
+            // 已自选皮肤时：Auto 自动识别，Steve 切粗臂，Alex 切细臂，不替换皮肤贴图。
+            _model.Variant = index switch
+            {
+                1 => "classic",
+                2 => "slim",
+                _ => _model.Skin is not null ? SkinModelDetector.Detect(_model.Skin) : "classic"
+            };
+            return;
+        }
+
+        // 未自选皮肤时：Auto 恢复账号默认，Steve / Alex 直接切换对应内置皮肤与模型。
+        switch (index)
+        {
+            case 1:
+                ApplyDefaultSkin("Steve", "classic", persistSkinHeadId: "Steve");
+                break;
+            case 2:
+                ApplyDefaultSkin("Alex", "slim", persistSkinHeadId: "Alex");
+                break;
+            default:
+                var profile = ProfileService.Current;
+                var defaultAddress = LaunchLoginHelper.GetOfflineSkinAddress(profile?.Uuid);
+                var isAlex = defaultAddress.EndsWith("Alex.png", StringComparison.OrdinalIgnoreCase);
+                ApplyDefaultSkin(isAlex ? "Alex" : "Steve", isAlex ? "slim" : "classic", persistSkinHeadId: "");
+                break;
+        }
+    }
+
+    private void ApplyDefaultSkin(string skinName, string variant, string persistSkinHeadId)
+    {
+        try
+        {
+            var uri = new Uri($"{LauncherPaths.ImageRoot}Skins/{skinName}.png");
+            using var stream = Avalonia.Platform.AssetLoader.Open(uri);
+            var bitmap = new Bitmap(stream);
+            _model.Skin = bitmap;
+            _model.Variant = variant;
+            _localSkinPath = null;
+
+            if (ProfileService.Current is { ProfileType: ProfileType.Offline } current)
+            {
+                var updated = current.Clone();
+                updated.SkinHeadId = persistSkinHeadId;
+                ProfileService.Update(current, updated);
+                ProfileService.Select(updated);
+                PageLaunchLeft.Current?.RefreshPage(false);
+            }
+        }
+        catch (Exception exception)
+        {
+            LogWrapper.Warn("Skin", "切换默认皮肤失败：" + exception.Message);
+        }
+    }
+
+    /// <summary>确保当前预览皮肤（含内置 Steve/Alex）在磁盘上有可编辑/可导出的 PNG 文件。</summary>
+    private string? EnsureSkinFileOnDisk()
+    {
+        if (!string.IsNullOrWhiteSpace(_localSkinPath) && File.Exists(_localSkinPath))
+            return _localSkinPath;
+        if (_model.Skin is null)
+            return null;
+
+        Directory.CreateDirectory(Paths.Temp);
+        var tempPath = Path.Combine(Paths.Temp, "skin-current.png");
+        _model.Skin.Save(tempPath);
+        _localSkinPath = tempPath;
+        return tempPath;
     }
 
     private async Task SaveSkinAsync()
     {
-        var profile = ProfileService.Current;
-        var source = _localSkinPath;
-        _ = profile;
-        if (source is null)
+        try
         {
-            LabStatus.Text = Lang.Text("Launch.Skin.NeedLocalFile");
-            return;
+            var source = EnsureSkinFileOnDisk();
+            if (source is null)
+            {
+                HintService.Show(Hints.Warning(Lang.Text("Launch.Skin.NeedLocalFile")));
+                return;
+            }
+
+            var target = await SystemDialogs.SelectSaveFileAsync(
+                Lang.Text("Launch.Skin.SaveAs"), "skin.png",
+                Lang.Text("Tools.Test.Achievement.FileFilter")).ConfigureAwait(true);
+            if (string.IsNullOrWhiteSpace(target)) return;
+
+            var parentDir = Path.GetDirectoryName(target);
+            if (!string.IsNullOrWhiteSpace(parentDir))
+                Directory.CreateDirectory(parentDir);
+
+            await using (var input = File.OpenRead(source))
+            await using (var output = File.Create(target))
+            {
+                await input.CopyToAsync(output).ConfigureAwait(true);
+                await output.FlushAsync().ConfigureAwait(true);
+            }
+
+            var savedMsg = target.Contains("saf-save", StringComparison.OrdinalIgnoreCase)
+                ? Lang.Text("Launch.Skin.Saved")
+                : $"{Lang.Text("Launch.Skin.Saved")}：{target}";
+            HintService.Show(Hints.Success(savedMsg));
         }
-
-        var target = await SystemDialogs.SelectSaveFileAsync(
-            Lang.Text("Launch.Skin.SaveAs"), "skin.png",
-            Lang.Text("Tools.Test.Achievement.FileFilter")).ConfigureAwait(true);
-        if (string.IsNullOrWhiteSpace(target)) return;
-
-        await using var input = File.OpenRead(source);
-        await using var output = File.Create(target);
-        await input.CopyToAsync(output).ConfigureAwait(true);
-        LabStatus.Text = Lang.Text("Launch.Skin.Saved");
+        catch (Exception exception)
+        {
+            LogWrapper.Warn("Skin", "保存皮肤失败：" + exception.Message);
+            HintService.Show(Hints.Error(Lang.Text("Launch.Skin.EditorFailed")));
+        }
     }
 
     private void OpenEditor()
     {
-        var path = _localSkinPath;
+        var path = EnsureSkinFileOnDisk();
         if (path is null || !File.Exists(path))
         {
-            LabStatus.Text = Lang.Text("Launch.Skin.NeedLocalFile");
+            HintService.Show(Hints.Warning(Lang.Text("Launch.Skin.NeedLocalFile")));
             return;
         }
 
@@ -205,7 +349,7 @@ public partial class SkinPanel : UserControl
         catch (Exception exception)
         {
             LogWrapper.Warn("Skin", "打开皮肤编辑器失败：" + exception.Message);
-            LabStatus.Text = Lang.Text("Launch.Skin.EditorFailed");
+            HintService.Show(Hints.Error(Lang.Text("Launch.Skin.EditorFailed")));
         }
     }
 
