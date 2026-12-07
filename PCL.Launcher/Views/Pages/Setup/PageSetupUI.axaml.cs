@@ -1197,7 +1197,12 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
             "Setup.Ui.FeatureHide.SubLink",
             false,
             [
-                new HideCheckDefinition("UiHiddenToolsGameLink", "Setup.Ui.FeatureHide.Item.Lobby")
+                new HideCheckDefinition("UiHiddenToolsGameLink", "Setup.Ui.FeatureHide.Item.Lobby"),
+                new HideCheckDefinition("UiHiddenLinkAstral", "Setup.Ui.FeatureHide.Item.Astral"),
+                new HideCheckDefinition(
+                    "UiHiddenLinkTerracotta",
+                    "Setup.Ui.FeatureHide.Item.Terracotta"),
+                new HideCheckDefinition("UiHiddenLinkDirect", "Setup.Ui.FeatureHide.Item.Direct")
             ]);
 
         AddHideGroup(

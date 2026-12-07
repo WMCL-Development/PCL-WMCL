@@ -4,31 +4,47 @@ using PCL.Navigation;
 
 namespace PCL.Views.Pages.Tools;
 
-/// <summary>联机主页宿主：没有左栏，直接呈现联机大厅。</summary>
+/// <summary>联机页宿主：左栏常驻，右栏按联机方式子页描述缓存。</summary>
 public sealed class LinkPageHost : IPageHost
 {
     private readonly PageDescriptor _descriptor;
+    private readonly PageLinkLeft _left;
     private readonly PageViewFactory _views;
-    private Control? _right;
+    private readonly Dictionary<SubPageId, Control> _pages = [];
 
-    public LinkPageHost(PageDescriptor descriptor, PageViewFactory views)
+    public LinkPageHost(PageDescriptor descriptor, PageLinkLeft left, PageViewFactory views)
     {
         _descriptor = descriptor;
+        _left = left;
         _views = views;
+        _left.PageSelected += sub => PageRouter.Navigate(PageIds.Link, sub);
     }
 
     public PageId Page => PageIds.Link;
 
     public MainTab? Tab => MainTab.Link;
 
-    public double LeftWidth => 0d;
+    public double LeftWidth => _descriptor.LeftWidth;
 
-    public string GetTitle(PageRoute route) => Lang.Text("Main.Tab.Link");
+    public string GetTitle(PageRoute route)
+    {
+        var sub = _descriptor.NormalizeSubPage(route.SubPage);
+        var page = _descriptor.FindSubPage(sub);
+        return page is null ? Lang.Text("Main.Tab.Link") : Lang.Text(page.TitleKey);
+    }
 
-    public Control? GetLeft(PageRoute route) => null;
+    public Control? GetLeft(PageRoute route)
+    {
+        _left.Select(_descriptor.NormalizeSubPage(route.SubPage));
+        return _left;
+    }
 
     public Control GetRight(PageRoute route)
     {
-        return _right ??= _views.Create(_descriptor.SubPages[0], route);
+        var sub = _descriptor.NormalizeSubPage(route.SubPage);
+        if (_pages.TryGetValue(sub, out var cached)) return cached;
+        var page = _descriptor.FindSubPage(sub)
+            ?? throw new InvalidOperationException($"未找到联机子页：{sub}");
+        return _pages[sub] = _views.Create(page, route);
     }
 }

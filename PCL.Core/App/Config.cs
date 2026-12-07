@@ -173,6 +173,46 @@ public static partial class Config
         /// 启用 IPv6。
         /// </summary>
         [ConfigItem<bool>("LinkEnableIPv6", true)] public partial bool EnableIPv6 { get; set; }
+
+        /// <summary>
+        /// Astral 联机使用的用户名；留空则用系统用户名。
+        /// </summary>
+        [ConfigItem<string>("AstralUsername", "")] public partial string AstralUsername { get; set; }
+
+        /// <summary>
+        /// Astral 联机指定的虚拟 IP；留空由 EasyTier 自动分配。
+        /// </summary>
+        [ConfigItem<string>("AstralVirtualIp", "")] public partial string AstralVirtualIp { get; set; }
+
+        /// <summary>
+        /// EasyTier 直连：网络名。
+        /// </summary>
+        [ConfigItem<string>("LinkDirectNetworkName", "")] public partial string DirectNetworkName { get; set; }
+
+        /// <summary>
+        /// EasyTier 直连：网络密钥。
+        /// </summary>
+        [ConfigItem<string>("LinkDirectNetworkSecret", "")] public partial string DirectNetworkSecret { get; set; }
+
+        /// <summary>
+        /// EasyTier 直连：中继节点，逗号分隔。
+        /// </summary>
+        [ConfigItem<string>("LinkDirectPeers", "")] public partial string DirectPeers { get; set; }
+
+        /// <summary>
+        /// EasyTier 直连：房主虚拟 IP；留空表示自己是房主。
+        /// </summary>
+        [ConfigItem<string>("LinkDirectHostIp", "")] public partial string DirectHostIp { get; set; }
+
+        /// <summary>
+        /// EasyTier 直连：本地转发端口。
+        /// </summary>
+        [ConfigItem<int>("LinkDirectLocalPort", 25565)] public partial int DirectLocalPort { get; set; }
+
+        /// <summary>
+        /// 陶瓦联机：本地端口。
+        /// </summary>
+        [ConfigItem<int>("LinkTerracottaLocalPort", 25565)] public partial int TerracottaLocalPort { get; set; }
         
         /// <summary>
         /// 在日志中输出 Cli 信息以用于调试。
@@ -469,6 +509,11 @@ public static partial class Config
             // 子页面 工具
             [ConfigItem<bool>("UiHiddenToolsGameLink", false, ConfigSource.Local)] public partial bool ToolsGameLink { get; set; } // 新增
             [ConfigItem<bool>("UiHiddenToolsTest", false, ConfigSource.Local)] public partial bool ToolsTest { get; set; } // 新增
+
+            // 子页面 联机
+            [ConfigItem<bool>("UiHiddenLinkAstral", false, ConfigSource.Local)] public partial bool LinkAstral { get; set; }
+            [ConfigItem<bool>("UiHiddenLinkTerracotta", false, ConfigSource.Local)] public partial bool LinkTerracotta { get; set; }
+            [ConfigItem<bool>("UiHiddenLinkDirect", false, ConfigSource.Local)] public partial bool LinkDirect { get; set; }
 
             // 子页面 更多
             [ConfigItem<bool>("UiHiddenMoreHelp", false, ConfigSource.Local)] public partial bool MoreHelp { get; set; }
