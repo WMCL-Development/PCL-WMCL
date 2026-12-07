@@ -293,7 +293,7 @@ public static partial class GameLaunch
     {
         isLaunching = true;
         currentLaunchOptions = options ?? new McLaunchOptions();
-        if (!LauncherCommon.RunInUi())
+        if (!LauncherCommon.RunInUi() && !LauncherCommon.HeadlessMode)
             throw new Exception("McLaunchStart 必须在 UI 线程调用！");
         if (mcLaunchLoader.State == LoadState.Loading)
         {

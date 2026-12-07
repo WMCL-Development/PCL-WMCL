@@ -38,6 +38,9 @@ public static class LauncherCommon
 
     public static LauncherLogHandler? UiLogHandler { get; set; }
 
+    /// <summary>无界面模式：命令行等场景下没有 UI 线程，启动管线改为在当前线程执行。</summary>
+    public static bool HeadlessMode { get; set; }
+
     private static int _dispatcherMissingLogged;
     private static bool _modeDebug;
 
