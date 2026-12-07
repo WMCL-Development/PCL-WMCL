@@ -12,4 +12,10 @@ public interface IPlatformCapabilities
     bool SuppressAltMenu { get; }
     bool SupportsDisplayProtocolSelection { get; }
     bool SupportsTitleBarStyleSelection { get; }
+    bool SupportsProcessPriority { get; }
+    bool SupportsGameWindowTitle { get; }
+    bool SupportsGameWindowSize { get; }
+    bool SupportsLauncherVisibility { get; }
+    bool SupportsRendererSelection { get; }
+    bool SupportsGpuPreferenceSelection { get; }
 }

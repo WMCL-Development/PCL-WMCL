@@ -13,7 +13,13 @@ public sealed record PlatformCapabilities : IPlatformCapabilities
         SupportsWindowsStoreDependencies = true,
         SuppressAltMenu = true,
         SupportsDisplayProtocolSelection = false,
-        SupportsTitleBarStyleSelection = false
+        SupportsTitleBarStyleSelection = false,
+        SupportsProcessPriority = true,
+        SupportsGameWindowTitle = true,
+        SupportsGameWindowSize = true,
+        SupportsLauncherVisibility = true,
+        SupportsRendererSelection = true,
+        SupportsGpuPreferenceSelection = true
     };
 
     public static PlatformCapabilities Linux { get; } = new()
@@ -24,7 +30,13 @@ public sealed record PlatformCapabilities : IPlatformCapabilities
         SupportsWindowsStoreDependencies = false,
         SuppressAltMenu = false,
         SupportsDisplayProtocolSelection = true,
-        SupportsTitleBarStyleSelection = false
+        SupportsTitleBarStyleSelection = false,
+        SupportsProcessPriority = false,
+        SupportsGameWindowTitle = true,
+        SupportsGameWindowSize = true,
+        SupportsLauncherVisibility = true,
+        SupportsRendererSelection = true,
+        SupportsGpuPreferenceSelection = false
     };
 
     public static PlatformCapabilities Android { get; } = new()
@@ -35,7 +47,13 @@ public sealed record PlatformCapabilities : IPlatformCapabilities
         SupportsWindowsStoreDependencies = false,
         SuppressAltMenu = false,
         SupportsDisplayProtocolSelection = false,
-        SupportsTitleBarStyleSelection = false
+        SupportsTitleBarStyleSelection = false,
+        SupportsProcessPriority = false,
+        SupportsGameWindowTitle = false,
+        SupportsGameWindowSize = false,
+        SupportsLauncherVisibility = false,
+        SupportsRendererSelection = false,
+        SupportsGpuPreferenceSelection = false
     };
 
     public static PlatformCapabilities MacOs { get; } = new()
@@ -46,7 +64,13 @@ public sealed record PlatformCapabilities : IPlatformCapabilities
         SupportsWindowsStoreDependencies = false,
         SuppressAltMenu = false,
         SupportsDisplayProtocolSelection = false,
-        SupportsTitleBarStyleSelection = true
+        SupportsTitleBarStyleSelection = true,
+        SupportsProcessPriority = false,
+        SupportsGameWindowTitle = false,
+        SupportsGameWindowSize = true,
+        SupportsLauncherVisibility = true,
+        SupportsRendererSelection = false,
+        SupportsGpuPreferenceSelection = false
     };
 
     public required bool SupportsBundledLauncher { get; init; }
@@ -56,4 +80,10 @@ public sealed record PlatformCapabilities : IPlatformCapabilities
     public required bool SuppressAltMenu { get; init; }
     public required bool SupportsDisplayProtocolSelection { get; init; }
     public required bool SupportsTitleBarStyleSelection { get; init; }
+    public required bool SupportsProcessPriority { get; init; }
+    public required bool SupportsGameWindowTitle { get; init; }
+    public required bool SupportsGameWindowSize { get; init; }
+    public required bool SupportsLauncherVisibility { get; init; }
+    public required bool SupportsRendererSelection { get; init; }
+    public required bool SupportsGpuPreferenceSelection { get; init; }
 }
