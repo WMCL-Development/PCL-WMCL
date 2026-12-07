@@ -157,6 +157,13 @@ public static class Basics
         ApplicationRuntime.Current.Platform.Shell.OpenPath(path, workingDirectory);
     }
 
+    /// <summary>以系统默认浏览器打开指定 URL。</summary>
+    /// <param name="url">目标链接</param>
+    public static void OpenUrl(string url)
+    {
+        ApplicationRuntime.Current.Platform.Shell.OpenUrl(url);
+    }
+
     public static Stream? GetResourceStream(string path)
     {
         return ApplicationRuntime.GetService<IResourceStore>()?.GetResourceStream(path);
