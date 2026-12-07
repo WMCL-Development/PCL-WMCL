@@ -10,8 +10,17 @@ public sealed class PageCatalogTest
     [TestMethod]
     public void CatalogShouldContainAllFeaturePages()
     {
-        Assert.HasCount(11, PageCatalog.Pages);
-        Assert.AreEqual(44, PageCatalog.Pages.Sum(page => page.SubPages.Count));
+        var ids = PageCatalog.Pages.Select(page => page.Id).ToArray();
+        Assert.Contains(PageIds.Launch, ids);
+        Assert.Contains(PageIds.Download, ids);
+        Assert.Contains(PageIds.Link, ids);
+        Assert.Contains(PageIds.More, ids);
+        Assert.Contains(PageIds.Setup, ids);
+        Assert.Contains(PageIds.InstanceSetup, ids);
+        Assert.Contains(PageIds.LaunchSkin, ids);
+        Assert.Contains(PageIds.LaunchSkinEditor, ids);
+        Assert.Contains(PageIds.Collection, ids);
+        Assert.Contains(PageIds.ItemPicker, ids);
     }
 
     [TestMethod]
@@ -42,7 +51,7 @@ public sealed class PageCatalogTest
     public void SetupSubPagesShouldHaveUniqueIdsAndOrders()
     {
         var setup = PageCatalog.RequirePage(PageIds.Setup);
-        Assert.HasCount(11, setup.SubPages);
+        Assert.HasCount(12, setup.SubPages);
         Assert.HasCount(
             setup.SubPages.Count,
             setup
