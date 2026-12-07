@@ -43,7 +43,27 @@ public sealed class MorePageModule : IPageModule
                     (sp, _) => ActivatorUtilities.CreateInstance<PageSetupLog>(sp),
                     () => !Config.Preference.Hide.SetupLog)
             ],
-            (sp, descriptor) => ActivatorUtilities.CreateInstance<MorePageHost>(sp, descriptor))
+            (sp, descriptor) => ActivatorUtilities.CreateInstance<MorePageHost>(sp, descriptor)),
+        new(
+            PageIds.Collection,
+            "Tools.Test.Lottery.CollectionHeader",
+            "lucide/package",
+            null,
+            0d,
+            null,
+            [],
+            [],
+            (sp, _) => ActivatorUtilities.CreateInstance<CollectionHost>(sp)),
+        new(
+            PageIds.ItemPicker,
+            "Tools.Test.Achievement.Pick",
+            "lucide/search",
+            null,
+            0d,
+            null,
+            [],
+            [],
+            (sp, _) => ActivatorUtilities.CreateInstance<ItemPickerHost>(sp))
     ];
 
     public IReadOnlyList<MainTabDescriptor> MainTabs { get; } =
