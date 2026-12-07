@@ -39,6 +39,7 @@ public static class AndroidRuntimeSetup
         Step("animation", AnimationRegistration.Register);
         Step("localization", InitLocalization);
 
+        Step("easytier", AndroidEasyTierProcess.Register);
         Step("notification-channel", AndroidNotifications.EnsureChannel);
         Step("permissions", AndroidPermissions.RequestStartupPermissions);
 

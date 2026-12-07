@@ -36,14 +36,6 @@
     <Target Name="_SentryEnsureAndroidEnableAssemblyCompressionDisabled" />
 
     <ItemGroup>
-        <!-- The desktop EasyTier link API changed upstream. Android EasyTier is
-             forward-ported separately; keep the rest of the Android host building. -->
-        <Compile Remove="AndroidEasyTierJni.cs" />
-        <Compile Remove="AndroidEasyTierProcess.cs" />
-        <Compile Remove="EasyTierVpnService.cs" />
-        <Compile Remove="AndroidVpnController.cs" />
-    </ItemGroup>
-    <ItemGroup>
         <!-- Our own LWJGL 3.3.3 Java bindings. The .bin suffix keeps the Android
              binding generator from treating these jars as Java libraries; they are
              renamed back to .jar when copied to the app's private files directory. -->
@@ -51,9 +43,11 @@
         <AndroidAsset Include="Assets/lwjgl/3.3.3/*.jar.bin" />
         <AndroidAsset Include="Assets/lwjgl/3.3.3/LICENSE.md" />
         <AndroidAsset Include="Assets/lwjgl/3.2.3/*.jar.bin" />
-        <AndroidAsset Include="Assets/native/3.2.3/*.so.bin" />
+        <AndroidAsset Include="Assets/native/3.2.3/*.so.bin" Condition="'$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-arm64'" />
         <AndroidAsset Include="Assets/lwjgl/3.4.3/*.jar.bin" />
-        <AndroidAsset Include="Assets/native/3.4.3/*.so.bin" />
+        <AndroidAsset Include="Assets/native/3.4.3/*.so.bin" Condition="'$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-arm64'" />
+        <AndroidAsset Include="Assets/native-x86_64/3.3.3/*.so.bin" Link="Assets/native/3.3.3/%(Filename)%(Extension)" Condition="'$(RuntimeIdentifier)' == 'android-x64'" />
+        <AndroidAsset Include="Assets/native-x86_64/3.4.3/*.so.bin" Link="Assets/native/3.4.3/%(Filename)%(Extension)" Condition="'$(RuntimeIdentifier)' == 'android-x64'" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Avalonia.Android" Version="12.2.0" />
@@ -92,6 +86,15 @@
         <AndroidNativeLibrary Include="NativeLibs/x86_64/libwmcl_glfw.so" Condition="Exists('NativeLibs/x86_64/libwmcl_glfw.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-x64')" />
         <AndroidNativeLibrary Include="NativeLibs/x86_64/libGL.so" Condition="Exists('NativeLibs/x86_64/libGL.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-x64')" />
         <AndroidNativeLibrary Include="NativeLibs/x86_64/libSimpleFPEWrapper.so" Condition="Exists('NativeLibs/x86_64/libSimpleFPEWrapper.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-x64')" />
+        <AndroidNativeLibrary Include="NativeLibs/x86_64/libawt_xawt.so" Condition="Exists('NativeLibs/x86_64/libawt_xawt.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-x64')" />
+        <AndroidNativeLibrary Include="NativeLibs/x86_64/liblwjgl.so" Condition="Exists('NativeLibs/x86_64/liblwjgl.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-x64')" />
+        <AndroidNativeLibrary Include="NativeLibs/x86_64/liblwjgl_opengl.so" Condition="Exists('NativeLibs/x86_64/liblwjgl_opengl.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-x64')" />
+        <AndroidNativeLibrary Include="NativeLibs/x86_64/liblwjgl_spng.so" Condition="Exists('NativeLibs/x86_64/liblwjgl_spng.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-x64')" />
+        <AndroidNativeLibrary Include="NativeLibs/x86_64/liblwjgl_stb.so" Condition="Exists('NativeLibs/x86_64/liblwjgl_stb.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-x64')" />
+        <AndroidNativeLibrary Include="NativeLibs/x86_64/liblwjgl_tinyfd.so" Condition="Exists('NativeLibs/x86_64/liblwjgl_tinyfd.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-x64')" />
+        <AndroidNativeLibrary Include="NativeLibs/x86_64/liblwjgl_vma.so" Condition="Exists('NativeLibs/x86_64/liblwjgl_vma.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-x64')" />
+        <AndroidNativeLibrary Include="NativeLibs/x86_64/libfreetype.so" Condition="Exists('NativeLibs/x86_64/libfreetype.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-x64')" />
+        <AndroidNativeLibrary Include="NativeLibs/x86_64/libshaderc.so" Condition="Exists('NativeLibs/x86_64/libshaderc.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-x64')" />
         <AndroidNativeLibrary Include="NativeLibs/x86_64/libopenal.so" Condition="Exists('NativeLibs/x86_64/libopenal.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-x64')" />
         <AndroidNativeLibrary Include="NativeLibs/x86_64/libSDL3.so" Condition="Exists('NativeLibs/x86_64/libSDL3.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-x64')" />
         <AndroidNativeLibrary Include="NativeLibs/x86_64/libspirv-cross.so" Condition="Exists('NativeLibs/x86_64/libspirv-cross.so') And ('$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'android-x64')" />

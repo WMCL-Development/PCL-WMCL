@@ -43,6 +43,9 @@ public static class EasyTierPlatform
     public static EasyTierPackage Current { get; } =
         Resolve(CurrentOs, RuntimeInformation.OSArchitecture);
 
+    /// <summary>Android 的 EasyTier 由启动器随 APK 自带，无需下载或安装。</summary>
+    public static bool IsBundled => CurrentOs == PlatformKind.Android;
+
     /// <summary>将平台与架构解析为官方依赖包描述。纯函数，便于单元测试。</summary>
     /// <exception cref="PlatformNotSupportedException">官方没有对应架构的依赖包。</exception>
     public static EasyTierPackage Resolve(PlatformKind os, Architecture architecture)
@@ -52,6 +55,8 @@ public static class EasyTierPlatform
             PlatformKind.Windows => "windows",
             PlatformKind.Linux => "linux",
             PlatformKind.MacOs => "macos",
+            // Android 没有 EasyTier 官方依赖包，这里给出占位值让模块初始化不中断。
+            PlatformKind.Android => "android",
             _ => throw new ArgumentOutOfRangeException(nameof(os), os, "未知的 EasyTier 宿主平台")
         };
 
@@ -64,6 +69,10 @@ public static class EasyTierPlatform
             (PlatformKind.Linux, Architecture.Arm64) => "aarch64",
             (PlatformKind.MacOs, Architecture.X64) => "x86_64",
             (PlatformKind.MacOs, Architecture.Arm64) => "aarch64",
+            // Android 由启动器自带核心库，这里只需要一个合法标识，避免平台解析抛异常
+            (PlatformKind.Android, Architecture.Arm64) => "arm64",
+            (PlatformKind.Android, Architecture.Arm) => "arm",
+            (PlatformKind.Android, Architecture.X64) => "x86_64",
             _ => throw new PlatformNotSupportedException(
                 $"EasyTier 没有适用于 {os}/{architecture} 的官方依赖包")
         };

@@ -47,6 +47,7 @@ public class MainActivity : AvaloniaMainActivity
             return;
         if (AndroidFilePicker.OnActivityResult(requestCode, resultCode, data))
             return;
+        AndroidVpnController.OnActivityResult(requestCode, resultCode);
     }
 
     public override void OnRequestPermissionsResult(
@@ -56,7 +57,9 @@ public class MainActivity : AvaloniaMainActivity
     {
         base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
 
-
+        // 通知权限可能刚被授予：让正在运行的 VpnService 重新贴通知。
+        if (grantResults.Length > 0 && grantResults.All(r => r == Permission.Granted))
+            AndroidVpnController.RefreshNotification();
     }
 
     /// <summary>返回键：有页面历史时返回上一页，否则交给系统退出。</summary>
