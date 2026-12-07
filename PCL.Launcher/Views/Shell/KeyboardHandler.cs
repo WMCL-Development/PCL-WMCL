@@ -148,7 +148,7 @@ public sealed class KeyboardHandler
         LogWrapper.Info("UI", "当前页面未提供隐藏实例显隐开关，F11 已忽略");
     }
 
-    private static void ToggleHiddenFeatures()
+    internal static void ToggleHiddenFeatures()
     {
         HiddenFeatureState.Toggle();
         UiInteraction.Hint(

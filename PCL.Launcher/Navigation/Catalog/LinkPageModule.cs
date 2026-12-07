@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
+using PCL.Core.App;
 using PCL.Views.Pages.Tools;
+using PCL.Views.Shell;
 using static PCL.Navigation.PageDescriptorFactory;
 
 namespace PCL.Navigation.Catalog;
@@ -26,6 +28,7 @@ public sealed class LinkPageModule : IPageModule
                     null,
                     0,
                     (sp, _) => ActivatorUtilities.CreateInstance<PageToolsGameLink>(sp),
+                    () => !Config.Preference.Hide.ToolsGameLink,
                     refresh: true)
             ],
             (sp, descriptor) => ActivatorUtilities.CreateInstance<LinkPageHost>(sp, descriptor))
@@ -40,5 +43,9 @@ public sealed class LinkPageModule : IPageModule
             "lucide/users",
             3,
             1.05d)
+        {
+            IsVisible = () => HiddenFeatureState.ForceShow
+                || !Config.Preference.Hide.PageLink
+        }
     ];
 }

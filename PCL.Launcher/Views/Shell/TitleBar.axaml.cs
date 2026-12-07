@@ -32,6 +32,10 @@ public partial class TitleBar : UserControl
 
     private bool _updating;
 
+    private int _launchTapCount;
+
+    private long _lastLaunchTapTick;
+
     public TitleBar()
     {
         InitializeComponent();
@@ -326,9 +330,29 @@ public partial class TitleBar : UserControl
             };
             button.SetLocalizedValue(MyRadioButton.TextProperty, descriptor.TitleKey);
             button.Check += Tab_OnCheck;
+            button.AddHandler(
+                PointerReleasedEvent,
+                (_, _) => OnTabPointerReleased(descriptor.Id),
+                RoutingStrategies.Tunnel);
             _tabButtons[descriptor.Id] = button;
             PanTitleTabs.Children.Add(button);
         }
+    }
+
+    /// <summary>
+    ///     Android 没有键盘，用连续点击顶部「启动」标签三次代替 F12 临时显示被隐藏的功能。
+    /// </summary>
+    private void OnTabPointerReleased(MainTab tab)
+    {
+        if (!OperatingSystem.IsAndroid() || tab != MainTab.Launch) return;
+
+        var now = Environment.TickCount64;
+        _launchTapCount = now - _lastLaunchTapTick <= 900 ? _launchTapCount + 1 : 1;
+        _lastLaunchTapTick = now;
+        if (_launchTapCount < 3) return;
+
+        _launchTapCount = 0;
+        KeyboardHandler.ToggleHiddenFeatures();
     }
 
     private void SetTabChecked(MainTab tab)

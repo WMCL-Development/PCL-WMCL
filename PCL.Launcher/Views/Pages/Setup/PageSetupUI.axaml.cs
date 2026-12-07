@@ -55,6 +55,8 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
         InitializeComponent();
         PanScroll = PanBack;
         DataContext = ViewModel;
+        if (OperatingSystem.IsAndroid())
+            TextFeatureHideDescription.Text = Lang.Text("Setup.Ui.FeatureHide.Description.Mobile");
         _FfmpegSettings = this.TryFindResource(
                 "BackgroundFfmpegSettings",
                 out var ffmpegSettingsResource)
@@ -1165,7 +1167,8 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
                     "UiHiddenPageDownload",
                     "Setup.Ui.FeatureHide.Item.Download"),
                 new HideCheckDefinition("UiHiddenPageSetup", "Setup.Ui.FeatureHide.Item.Settings"),
-                new HideCheckDefinition("UiHiddenPageTools", "Setup.Ui.FeatureHide.Item.Tools")
+                new HideCheckDefinition("UiHiddenPageLink", "Setup.Ui.FeatureHide.Item.Lobby"),
+                new HideCheckDefinition("UiHiddenPageMore", "Setup.Ui.FeatureHide.Item.More")
             ]);
 
         AddHideGroup(
@@ -1184,21 +1187,30 @@ public partial class PageSetupUI : MyPageRight, ISetupResetPage
                 new HideCheckDefinition(
                     "UiHiddenSetupLauncherLanguage",
                     "Setup.Ui.FeatureHide.Item.Language"),
-                new HideCheckDefinition("UiHiddenLauncherMisc", "Setup.Ui.FeatureHide.Item.Misc"),
-                new HideCheckDefinition("UiHiddenSetupUpdate", "Setup.Ui.FeatureHide.Item.Update"),
+                new HideCheckDefinition(
+                    "UiHiddenSetupLauncherMisc",
+                    "Setup.Ui.FeatureHide.Item.Misc"),
+                new HideCheckDefinition("UiHiddenSetupUpdate", "Setup.Ui.FeatureHide.Item.Update")
+            ]);
+
+        AddHideGroup(
+            "Setup.Ui.FeatureHide.SubLink",
+            false,
+            [
+                new HideCheckDefinition("UiHiddenToolsGameLink", "Setup.Ui.FeatureHide.Item.Lobby")
+            ]);
+
+        AddHideGroup(
+            "Setup.Ui.FeatureHide.SubMore",
+            false,
+            [
+                new HideCheckDefinition("UiHiddenToolsTest", "Setup.Ui.FeatureHide.Item.Toolbox"),
+                new HideCheckDefinition("UiHiddenMoreHelp", "Setup.Ui.FeatureHide.Item.Help"),
                 new HideCheckDefinition("UiHiddenSetupAbout", "Setup.Ui.FeatureHide.Item.About"),
                 new HideCheckDefinition(
                     "UiHiddenSetupFeedback",
                     "Setup.Ui.FeatureHide.Item.Feedback"),
                 new HideCheckDefinition("UiHiddenSetupLog", "Setup.Ui.FeatureHide.Item.Log")
-            ]);
-
-        AddHideGroup(
-            "Setup.Ui.FeatureHide.SubTools",
-            false,
-            [
-                new HideCheckDefinition("UiHiddenToolsGameLink", "Setup.Ui.FeatureHide.Item.Lobby"),
-                new HideCheckDefinition("UiHiddenToolsTest", "Setup.Ui.FeatureHide.Item.Toolbox")
             ]);
 
         AddHideGroup(
