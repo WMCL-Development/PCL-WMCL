@@ -14,7 +14,7 @@ public sealed class LinkPageModule : IPageModule
         new(
             PageIds.Link,
             "Main.Tab.Link",
-            "lucide/users",
+            "lucide/link-2",
             MainTab.Link,
             152d,
             SubPageIds.LinkLobby,
@@ -24,7 +24,7 @@ public sealed class LinkPageModule : IPageModule
                     PageIds.Link,
                     SubPageIds.LinkLobby,
                     "Tools.Left.Lobby",
-                    "lucide/users",
+                    "lucide/globe",
                     "multiplayer",
                     0,
                     (sp, _) => ActivatorUtilities.CreateInstance<PageToolsGameLink>(sp),
@@ -67,7 +67,7 @@ public sealed class LinkPageModule : IPageModule
             MainTab.Link,
             PageIds.Link,
             "Main.Tab.Link",
-            "lucide/users",
+            "lucide/link-2",
             3,
             1.05d)
         {

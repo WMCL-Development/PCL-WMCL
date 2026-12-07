@@ -51,12 +51,14 @@ public class NavigationModelTest
         Assert.AreEqual(PageIds.Launch, PageRegistry.PageOfTab(MainTab.Launch));
         Assert.AreEqual(PageIds.Download, PageRegistry.PageOfTab(MainTab.Download));
         Assert.AreEqual(PageIds.Setup, PageRegistry.PageOfTab(MainTab.Setup));
-        Assert.AreEqual(PageIds.Tools, PageRegistry.PageOfTab(MainTab.Tools));
+        Assert.AreEqual(PageIds.Link, PageRegistry.PageOfTab(MainTab.Link));
+        Assert.AreEqual(PageIds.More, PageRegistry.PageOfTab(MainTab.More));
 
         Assert.AreEqual(MainTab.Launch, PageRegistry.TabOfPage(PageIds.Launch));
         Assert.AreEqual(MainTab.Download, PageRegistry.TabOfPage(PageIds.Download));
         Assert.AreEqual(MainTab.Setup, PageRegistry.TabOfPage(PageIds.Setup));
-        Assert.AreEqual(MainTab.Tools, PageRegistry.TabOfPage(PageIds.Tools));
+        Assert.AreEqual(MainTab.Link, PageRegistry.TabOfPage(PageIds.Link));
+        Assert.AreEqual(MainTab.More, PageRegistry.TabOfPage(PageIds.More));
 
         Assert.IsNull(PageRegistry.TabOfPage(PageIds.TaskManager));
         Assert.IsNull(PageRegistry.TabOfPage(PageIds.InstanceSelect));

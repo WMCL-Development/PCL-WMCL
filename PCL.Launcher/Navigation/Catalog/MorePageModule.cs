@@ -16,7 +16,7 @@ public sealed class MorePageModule : IPageModule
         new(
             PageIds.More,
             "Main.Tab.More",
-            "lucide/ellipsis",
+            "lucide/grid-2x2",
             MainTab.More,
             150d,
             SubPageIds.MoreToolbox,
@@ -68,7 +68,7 @@ public sealed class MorePageModule : IPageModule
 
     public IReadOnlyList<MainTabDescriptor> MainTabs { get; } =
     [
-        new(MainTab.More, PageIds.More, "Main.Tab.More", "lucide/ellipsis", 4)
+        new(MainTab.More, PageIds.More, "Main.Tab.More", "lucide/grid-2x2", 4)
         {
             IsVisible = () => HiddenFeatureState.ForceShow
                 || !Config.Preference.Hide.PageMore

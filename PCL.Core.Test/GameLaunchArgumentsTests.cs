@@ -77,7 +77,7 @@ public sealed class GameLaunchArgumentsTests
         var directory = Directory.CreateTempSubdirectory("pcl-launch-");
         try
         {
-            var script = new PosixLaunchScriptService().CreateScript(new LaunchScriptOptions(
+            var script = new PosixLaunchScriptService(".sh").CreateScript(new LaunchScriptOptions(
                 directory.FullName, "/usr/bin/printf", ["<%s>\n", "two words", "", "O'Brien", "$(printf expanded)", "尾"],
                 "printf 'global\n'", "printf 'instance\n'", 21, "title", "start", "stop"));
             var file = Path.Combine(directory.FullName, "launch.sh");

@@ -26,7 +26,7 @@ public sealed class ToolsPageModule : IPageModule
         new(
             PageIds.Tools,
             "Main.Tab.More",
-            "lucide/ellipsis",
+            "lucide/grid-2x2",
             MainTab.More,
             150d,
             SubPageIds.ToolsTest,
@@ -43,7 +43,7 @@ public sealed class ToolsPageModule : IPageModule
             MainTab.More,
             PageIds.Tools,
             "Main.Tab.More",
-            "lucide/ellipsis",
+            "lucide/grid-2x2",
             4)
         {
             IsVisible = () => HiddenFeatureState.ForceShow
