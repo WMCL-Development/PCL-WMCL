@@ -5,6 +5,8 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using PCL.Core.UI.Animation;
 using PCL.Core.UI.Background;
+using PCL.Core.UI.Dialogs;
+using PCL.Core.UI.Hints;
 using PCL.Core.UI.Animation.Core;
 using PCL.Core.UI.Animation.Easings;
 using PCL.Navigation;
@@ -226,6 +228,12 @@ public sealed class DesktopShell : UserControl
 
         // 关键：把左右栏宿主交给路由，否则 NavigateCore 会因 _rightHost 为空直接返回。
         PageRouter.Attach(_leftHost, _rightHost);
+
+        // 无窗口平台：弹窗与提示直接渲染到层内。
+        if (DialogService.Instance.Presenter is DialogPresenter dialogPresenter)
+            dialogPresenter.Attach(dialogLayer);
+        if (HintService.Instance.Presenter is HintPresenter hintPresenter)
+            hintPresenter.Attach(hintLayer);
 
         // 背景层：按配置绘制颜色主题渐变或背景图片。
         try

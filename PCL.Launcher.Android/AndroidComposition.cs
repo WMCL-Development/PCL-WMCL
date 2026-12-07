@@ -53,5 +53,7 @@ public static class AndroidComposition
         // only the natives question is platform specific, because every native library already
         // sits in the APK's lib directory and nothing has to be extracted.
         GameLaunch.PlatformNativesFolder = () => context.ApplicationInfo!.NativeLibraryDir!;
+        GameLaunch.PlatformJavaSelector = AndroidJavaSelector.Select;
+        GameLaunch.PlatformLaunchLoaders = AndroidLaunchTail.Create;
     }
 }
