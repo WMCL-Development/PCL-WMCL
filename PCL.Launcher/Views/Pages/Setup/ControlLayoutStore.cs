@@ -20,6 +20,7 @@ public sealed class ControlLayoutItem
 internal static class ControlLayoutStore
 {
     private const string DefaultAsset = "avares://PCL.Launcher/Assets/controls/default.json";
+    private const string BuiltinDefaultVersion = "1.1";
 
     public static string DirectoryPath => Path.Combine(Paths.Data, "Controls");
 
@@ -33,18 +34,14 @@ internal static class ControlLayoutStore
     public static List<ControlLayoutItem> LoadAll()
     {
         Directory.CreateDirectory(DirectoryPath);
-        var files = Directory.EnumerateFiles(DirectoryPath, "*.json").OrderBy(Path.GetFileName).ToList();
+        // active.json 是当前激活布局的运行时副本，不能作为独立布局项重复列出来。
+        var files = Directory.EnumerateFiles(DirectoryPath, "*.json")
+            .Where(file => !string.Equals(Path.GetFileName(file), "active.json", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(Path.GetFileName)
+            .ToList();
         if (files.Count == 0)
         {
-            var defaultItem = new ControlLayoutItem
-            {
-                FilePath = Path.Combine(DirectoryPath, "Default.json"),
-                Name = "Default",
-                Version = "1.0",
-                Author = "PCL CE",
-                Description = "PCL CE 内置虚拟按键布局",
-                Json = LoadDefaultJson()
-            };
+            var defaultItem = CreateBuiltinDefaultItem();
             Save(defaultItem);
             return [defaultItem];
         }
@@ -55,12 +52,26 @@ internal static class ControlLayoutStore
             {
                 var json = JsonNode.Parse(File.ReadAllText(file)) as JsonObject;
                 if (json is null) continue;
+                var name = ReadString(json, "name", Path.GetFileNameWithoutExtension(file));
+                var version = ReadString(json, "version", "1.0");
+                var author = ReadString(json, "author", "");
+                // 自动升级旧版内置 Default (v1.0) 到无重叠的新默认排版 (v1.1)。
+                if (string.Equals(Path.GetFileName(file), "Default.json", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(author, "PCL CE", StringComparison.Ordinal)
+                    && string.Equals(version, "1.0", StringComparison.Ordinal))
+                {
+                    var upgraded = CreateBuiltinDefaultItem();
+                    Save(upgraded);
+                    result.Add(upgraded);
+                    continue;
+                }
+
                 result.Add(new ControlLayoutItem
                 {
                     FilePath = file,
-                    Name = ReadString(json, "name", Path.GetFileNameWithoutExtension(file)),
-                    Version = ReadString(json, "version", "1.0"),
-                    Author = ReadString(json, "author", ""),
+                    Name = name,
+                    Version = version,
+                    Author = author,
                     Description = ReadString(json, "description", ""),
                     Json = json
                 });
@@ -77,6 +88,16 @@ internal static class ControlLayoutStore
         });
         return result;
     }
+
+    private static ControlLayoutItem CreateBuiltinDefaultItem() => new()
+    {
+        FilePath = Path.Combine(DirectoryPath, "Default.json"),
+        Name = "Default",
+        Version = BuiltinDefaultVersion,
+        Author = "PCL CE",
+        Description = "PCL CE 内置虚拟按键布局",
+        Json = LoadDefaultJson()
+    };
 
     /// <summary>Strips a trailing copy suffix such as " (1)".</summary>
     public static string BaseName(string name)

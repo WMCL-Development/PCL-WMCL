@@ -53,18 +53,18 @@
             "style": "Default",
             "baseInfo": {
               "visibilityType": "IN_GAME",
-              "xPosition": 800,
-              "yPosition": 750,
+              "xPosition": 770,
+              "yPosition": 620,
               "sizeType": "PERCENTAGE",
               "absoluteWidth": 50,
               "absoluteHeight": 50,
               "percentageWidth": {
                 "reference": "SCREEN_HEIGHT",
-                "size": 140
+                "size": 145
               },
               "percentageHeight": {
                 "reference": "SCREEN_HEIGHT",
-                "size": 140
+                "size": 145
               }
             },
             "event": {
@@ -129,18 +129,18 @@
             "style": "Default",
             "baseInfo": {
               "visibilityType": "IN_GAME",
-              "xPosition": 700,
-              "yPosition": 880,
+              "xPosition": 925,
+              "yPosition": 890,
               "sizeType": "PERCENTAGE",
               "absoluteWidth": 50,
               "absoluteHeight": 50,
               "percentageWidth": {
                 "reference": "SCREEN_HEIGHT",
-                "size": 140
+                "size": 150
               },
               "percentageHeight": {
                 "reference": "SCREEN_HEIGHT",
-                "size": 140
+                "size": 150
               }
             },
             "event": {
@@ -205,18 +205,18 @@
             "style": "Default",
             "baseInfo": {
               "visibilityType": "IN_GAME",
-              "xPosition": 820,
-              "yPosition": 880,
+              "xPosition": 770,
+              "yPosition": 890,
               "sizeType": "PERCENTAGE",
               "absoluteWidth": 50,
               "absoluteHeight": 50,
               "percentageWidth": {
                 "reference": "SCREEN_HEIGHT",
-                "size": 140
+                "size": 145
               },
               "percentageHeight": {
                 "reference": "SCREEN_HEIGHT",
-                "size": 140
+                "size": 145
               }
             },
             "event": {
@@ -281,18 +281,18 @@
             "style": "Default",
             "baseInfo": {
               "visibilityType": "IN_GAME",
-              "xPosition": 900,
-              "yPosition": 300,
+              "xPosition": 815,
+              "yPosition": 50,
               "sizeType": "PERCENTAGE",
               "absoluteWidth": 50,
               "absoluteHeight": 50,
               "percentageWidth": {
                 "reference": "SCREEN_HEIGHT",
-                "size": 120
+                "size": 110
               },
               "percentageHeight": {
                 "reference": "SCREEN_HEIGHT",
-                "size": 120
+                "size": 110
               }
             },
             "event": {
@@ -357,18 +357,18 @@
             "style": "Default",
             "baseInfo": {
               "visibilityType": "ALWAYS",
-              "xPosition": 875,
-              "yPosition": 750,
+              "xPosition": 40,
+              "yPosition": 50,
               "sizeType": "PERCENTAGE",
               "absoluteWidth": 50,
               "absoluteHeight": 50,
               "percentageWidth": {
                 "reference": "SCREEN_HEIGHT",
-                "size": 140
+                "size": 110
               },
               "percentageHeight": {
                 "reference": "SCREEN_HEIGHT",
-                "size": 140
+                "size": 110
               }
             },
             "event": {
@@ -433,18 +433,18 @@
             "style": "Default",
             "baseInfo": {
               "visibilityType": "IN_GAME",
-              "xPosition": 700,
-              "yPosition": 750,
+              "xPosition": 925,
+              "yPosition": 620,
               "sizeType": "PERCENTAGE",
               "absoluteWidth": 50,
               "absoluteHeight": 50,
               "percentageWidth": {
                 "reference": "SCREEN_HEIGHT",
-                "size": 140
+                "size": 145
               },
               "percentageHeight": {
                 "reference": "SCREEN_HEIGHT",
-                "size": 140
+                "size": 145
               }
             },
             "event": {
@@ -515,18 +515,18 @@
             "style": "Default",
             "baseInfo": {
               "visibilityType": "IN_GAME",
-              "xPosition": 900,
-              "yPosition": 200,
+              "xPosition": 700,
+              "yPosition": 50,
               "sizeType": "PERCENTAGE",
               "absoluteWidth": 50,
               "absoluteHeight": 50,
               "percentageWidth": {
                 "reference": "SCREEN_HEIGHT",
-                "size": 120
+                "size": 110
               },
               "percentageHeight": {
                 "reference": "SCREEN_HEIGHT",
-                "size": 120
+                "size": 110
               }
             },
             "event": {
@@ -597,18 +597,18 @@
             "style": "Default",
             "baseInfo": {
               "visibilityType": "ALWAYS",
-              "xPosition": 900,
-              "yPosition": 400,
+              "xPosition": 930,
+              "yPosition": 50,
               "sizeType": "PERCENTAGE",
               "absoluteWidth": 50,
               "absoluteHeight": 50,
               "percentageWidth": {
                 "reference": "SCREEN_HEIGHT",
-                "size": 120
+                "size": 110
               },
               "percentageHeight": {
                 "reference": "SCREEN_HEIGHT",
-                "size": 120
+                "size": 110
               }
             },
             "event": {
@@ -679,18 +679,18 @@
             "style": "Default",
             "baseInfo": {
               "visibilityType": "IN_GAME",
-              "xPosition": 600,
-              "yPosition": 750,
+              "xPosition": 50,
+              "yPosition": 420,
               "sizeType": "PERCENTAGE",
               "absoluteWidth": 50,
               "absoluteHeight": 50,
               "percentageWidth": {
                 "reference": "SCREEN_HEIGHT",
-                "size": 120
+                "size": 115
               },
               "percentageHeight": {
                 "reference": "SCREEN_HEIGHT",
-                "size": 120
+                "size": 115
               }
             },
             "event": {
@@ -761,18 +761,18 @@
             "style": "Default",
             "baseInfo": {
               "visibilityType": "IN_GAME",
-              "xPosition": 600,
-              "yPosition": 880,
+              "xPosition": 630,
+              "yPosition": 890,
               "sizeType": "PERCENTAGE",
               "absoluteWidth": 50,
               "absoluteHeight": 50,
               "percentageWidth": {
                 "reference": "SCREEN_HEIGHT",
-                "size": 100
+                "size": 115
               },
               "percentageHeight": {
                 "reference": "SCREEN_HEIGHT",
-                "size": 100
+                "size": 115
               }
             },
             "event": {
@@ -845,17 +845,17 @@
             "baseInfo": {
               "visibilityType": "IN_GAME",
               "xPosition": 50,
-              "yPosition": 900,
+              "yPosition": 860,
               "sizeType": "PERCENTAGE",
               "absoluteWidth": 50,
               "absoluteHeight": 50,
               "percentageWidth": {
                 "reference": "SCREEN_HEIGHT",
-                "size": 450
+                "size": 340
               },
               "percentageHeight": {
                 "reference": "SCREEN_HEIGHT",
-                "size": 450
+                "size": 340
               }
             },
             "event": {

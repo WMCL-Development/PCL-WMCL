@@ -36,6 +36,11 @@ public partial class PageSetupControls : MyPageRight
         _infoCardReady = true;
     }
 
+    public override void OnNavigatedTo(PCL.Navigation.PageParameter? parameter)
+    {
+        Reload(_selected?.Name);
+    }
+
     private void Reload(string? selectName = null)
     {
         _items.Clear();
@@ -230,22 +235,7 @@ public partial class PageSetupControls : MyPageRight
     private void OnEditClick(object? sender, RoutedEventArgs e)
     {
         if (_selected is null) return;
-        var host = this.GetVisualAncestors().OfType<IFullScreenHost>().FirstOrDefault();
-        if (host is null) return;
         ApplyInfo();
-        try
-        {
-            var editor = new ControlsEditorView(_selected.Json.ToJsonString());
-            editor.SaveRequested += root =>
-            {
-                _selected.Json = root;
-                ControlLayoutStore.SetActive(_selected);
-            };
-            editor.CloseRequested += host.CloseFullScreen;
-            host.ShowFullScreen(editor);
-        }
-        catch (Exception exception)
-        {
-        }
+        PCL.Navigation.PageRouter.Navigate(PCL.Navigation.PageIds.ControlsEditor, null, _selected.FilePath);
     }
 }

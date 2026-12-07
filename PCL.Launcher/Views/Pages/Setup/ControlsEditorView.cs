@@ -110,38 +110,6 @@ public sealed class ControlsEditorView : UserControl
         import.Click += async (_, _) => await ImportAsync();
         var save = new MyButton { Text = "保存布局", MinHeight = 36 };
         save.Click += async (_, _) => await SaveAsync();
-        var back = new Button
-        {
-            Content = "←",
-            Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Foreground = Brushes.White,
-            FontSize = 22,
-            Padding = new Thickness(12, 0, 12, 0),
-            MinHeight = 44
-        };
-        back.Click += (_, _) => CloseRequested?.Invoke();
-        var title = new TextBlock
-        {
-            Text = "布局编辑",
-            FontSize = 19,
-            Foreground = Brushes.White,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        var headerGrid = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-            Margin = new Thickness(8, 0, 16, 0)
-        };
-        headerGrid.Children.Add(back);
-        Grid.SetColumn(title, 1);
-        headerGrid.Children.Add(title);
-        var header = new Border
-        {
-            Height = 56,
-            Background = new SolidColorBrush(Color.Parse("#1E88E5")),
-            Child = headerGrid
-        };
 
         _previewHost = new Grid(); 
         _previewHost.Children.Add(_canvas);
@@ -192,7 +160,7 @@ public sealed class ControlsEditorView : UserControl
         _body = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,16,190"),
-            Margin = new Thickness(14, 6, 14, 14)
+            Margin = new Thickness(14, 14, 14, 14)
         };
         _body.Children.Add(_previewCard);
         Grid.SetColumn(_previewCard, 0);
@@ -200,12 +168,7 @@ public sealed class ControlsEditorView : UserControl
         Grid.SetColumn(_rightScroller, 2);
         _body.SizeChanged += (_, _) => UpdatePreviewSize();
 
-        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
-        root.Children.Add(header);
-        Grid.SetRow(_body, 1);
-        Grid.SetRow(header, 0);
-        root.Children.Add(_body);
-        Content = root;
+        Content = _body;
         Loaded += (_, _) => UpdatePreviewSize();
 
         _buttonEditor.IsVisible = true;
@@ -672,10 +635,14 @@ public sealed class ControlsEditorView : UserControl
         if (_canvas.Bounds.Width <= 1 || _canvas.Bounds.Height <= 1) return;
         var width = _canvas.Bounds.Width;
         var height = _canvas.Bounds.Height;
+        var top = TopLevel.GetTopLevel(this);
+        var screenShort = top is not null && top.ClientSize.Width > 1 && top.ClientSize.Height > 1
+            ? Math.Min(top.ClientSize.Width, top.ClientSize.Height)
+            : height;
         foreach (var item in _items)
         {
             var baseInfo = item.Node["baseInfo"] as JsonObject;
-            var (w, h) = SizeOf(baseInfo, width, height);
+            var (w, h) = SizeOf(baseInfo, width, height, screenShort);
             var x = (int)(baseInfo?["xPosition"]?.GetValue<int>() ?? 500);
             var y = (int)(baseInfo?["yPosition"]?.GetValue<int>() ?? 500);
             item.View.Width = w;
@@ -685,27 +652,32 @@ public sealed class ControlsEditorView : UserControl
         }
     }
 
-    private static (double W, double H) SizeOf(JsonObject? baseInfo, double width, double height)
+    private static (double W, double H) SizeOf(JsonObject? baseInfo, double width, double height, double screenShort)
     {
-        if (baseInfo is null) return (100, 100);
+        if (baseInfo is null) return (60, 60);
         var absolute = baseInfo["sizeType"]?.GetValue<string>() == "ABSOLUTE";
         var pw = baseInfo["percentageWidth"] as JsonObject;
         var ph = baseInfo["percentageHeight"] as JsonObject;
-        var w = absolute
-            ? baseInfo["absoluteWidth"]?.GetValue<int>() ?? 50
-            : (double)(baseInfo["width"]?.GetValue<int>() ?? 120);
-        if (!absolute)
+        var scale = Math.Clamp(height / Math.Max(1d, screenShort), 0.25d, 2d);
+        double w;
+        double h;
+        if (absolute)
         {
-            var size = pw?["size"]?.GetValue<int>() ?? 120;
-            var reference = pw?["reference"]?.GetValue<string>() ?? "SCREEN_HEIGHT";
-            w = (reference == "SCREEN_HEIGHT" ? height : width) * size / 1000;
+            w = (baseInfo["absoluteWidth"]?.GetValue<int>() ?? 50) * scale;
+            h = (baseInfo["absoluteHeight"]?.GetValue<int>() ?? 50) * scale;
         }
-        var h = w;
-        if (baseInfo["direction"] is null && !absolute)
+        else
         {
-            var size = ph?["size"]?.GetValue<int>() ?? 120;
-            var reference = ph?["reference"]?.GetValue<string>() ?? "SCREEN_HEIGHT";
-            h = (reference == "SCREEN_HEIGHT" ? height : width) * size / 1000;
+            var sizeW = pw?["size"]?.GetValue<int>() ?? 120;
+            var refW = pw?["reference"]?.GetValue<string>() ?? "SCREEN_HEIGHT";
+            w = (refW == "SCREEN_HEIGHT" ? height : width) * sizeW / 1000;
+            h = w;
+            if (baseInfo["direction"] is null)
+            {
+                var sizeH = ph?["size"]?.GetValue<int>() ?? 120;
+                var refH = ph?["reference"]?.GetValue<string>() ?? "SCREEN_HEIGHT";
+                h = (refH == "SCREEN_HEIGHT" ? height : width) * sizeH / 1000;
+            }
         }
         return (Math.Max(20, w), Math.Max(20, h));
     }
