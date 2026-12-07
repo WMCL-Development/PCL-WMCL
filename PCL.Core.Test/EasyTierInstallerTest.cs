@@ -16,7 +16,7 @@ public sealed class EasyTierInstallerTest
         var package = EasyTierPlatform.Resolve(PlatformKind.Linux, Architecture.X64);
         var urls = EasyTierInstaller.GetDownloadUrls("2.6.4", package);
         const string githubUrl =
-            "https://github.com/wenxiangL521/EasyTier/releases/download/v2.6.4/easytier-linux-x86_64-v2.6.4.zip";
+            "https://github.com/wenxiangL521/EasyTier/releases/download/wmcl-easytier-v2.6.4/easytier-linux-x86_64-v2.6.4.zip";
 
         Assert.HasCount(4, urls);
         Assert.AreEqual(githubUrl, urls[0]);

@@ -18,11 +18,28 @@ public static class EasyTierDefaults
         Safe(() => Config.Link.ProtocolPreference.ToString().ToLowerInvariant(), "tcp");
 
     /// <summary>EasyTier 是否已安装；平台模块未初始化时按“未安装”处理。</summary>
-    public static bool IsInstalled =>
-        Safe(() => Scaffolding.EasyTier.EasyTierMetadata.IsInstalled, false);
+    public static bool IsInstalled
+    {
+        get
+        {
+            if (!PCL.Core.Platform.ApplicationRuntime.IsInitialized)
+                return false;
+            try
+            {
+                return Scaffolding.EasyTier.EasyTierMetadata.IsInstalled;
+            }
+            catch (System.Exception exception) when (
+                exception is System.InvalidOperationException or System.TypeInitializationException)
+            {
+                return false;
+            }
+        }
+    }
 
     private static T Safe<T>(System.Func<T> read, T fallback)
     {
+        if (!PCL.Core.App.Configuration.ConfigService.IsInitialized)
+            return fallback;
         try
         {
             return read();
