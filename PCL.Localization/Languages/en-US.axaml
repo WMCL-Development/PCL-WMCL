@@ -1091,6 +1091,14 @@
     <sys:String x:Key="Instance.Resource.BackToParent">Back to parent</sys:String>
     <sys:String x:Key="Instance.Resource.CancelSelection">Cancel</sys:String>
     <sys:String x:Key="Instance.Resource.CheckMods">Check mods</sys:String>
+    <sys:String x:Key="Instance.Resource.UpdateAll">Update all</sys:String>
+    <sys:String x:Key="Instance.Comp.Update.Review.Title">Review resource updates</sys:String>
+    <sys:String x:Key="Instance.Comp.Update.Review.Hint">Tick the resources to update; unticked ones stay unchanged.</sys:String>
+    <sys:String x:Key="Instance.Comp.Update.Review.SelectAll">Select all</sys:String>
+    <sys:String x:Key="Instance.Comp.Update.Review.SelectNone">Select none</sys:String>
+    <sys:String x:Key="Instance.Comp.Update.Review.Selected">{0} selected</sys:String>
+    <sys:String x:Key="Instance.Comp.Update.Review.Apply">Update selected</sys:String>
+    <sys:String x:Key="Instance.Comp.Update.Review.Empty">Nothing to update</sys:String>
     <sys:String x:Key="Instance.Resource.CheckMods.ToolTip">Quickly check mod version requirements, duplicates, missing dependencies, etc.&#xA;Results are for reference only and may be inaccurate due to incorrect information in some mods.</sys:String>
     <sys:String x:Key="Instance.Resource.Datapack.DownloadNew">Download new data packs</sys:String>
     <sys:String x:Key="Instance.Resource.Datapack.Empty.Description">You can install data packs from previously downloaded files.&#xA;Data packs need to be placed in the save's datapacks folder to take effect.</sys:String>

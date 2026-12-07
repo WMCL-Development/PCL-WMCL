@@ -1091,6 +1091,14 @@
     <sys:String x:Key="Instance.Resource.BackToParent">返回上级</sys:String>
     <sys:String x:Key="Instance.Resource.CancelSelection">取消选择</sys:String>
     <sys:String x:Key="Instance.Resource.CheckMods">检查模组</sys:String>
+    <sys:String x:Key="Instance.Resource.UpdateAll">全部更新</sys:String>
+    <sys:String x:Key="Instance.Comp.Update.Review.Title">资源更新审阅</sys:String>
+    <sys:String x:Key="Instance.Comp.Update.Review.Hint">勾选需要更新的资源，未勾选的保持原样。</sys:String>
+    <sys:String x:Key="Instance.Comp.Update.Review.SelectAll">全选</sys:String>
+    <sys:String x:Key="Instance.Comp.Update.Review.SelectNone">全不选</sys:String>
+    <sys:String x:Key="Instance.Comp.Update.Review.Selected">已选择 {0} 项</sys:String>
+    <sys:String x:Key="Instance.Comp.Update.Review.Apply">开始更新</sys:String>
+    <sys:String x:Key="Instance.Comp.Update.Review.Empty">没有可更新的资源</sys:String>
     <sys:String x:Key="Instance.Resource.CheckMods.ToolTip">快速检查模组的版本要求、重复、前置缺失等问题。&#xA;结果仅供参考，由于部分模组标注的信息有误，可能并不准确。</sys:String>
     <sys:String x:Key="Instance.Resource.Datapack.DownloadNew">下载新数据包</sys:String>
     <sys:String x:Key="Instance.Resource.Datapack.Empty.Description">你可以从已经下载好的文件安装数据包。&#xA;数据包需要放置在存档的 datapacks 文件夹中才能生效。</sys:String>
