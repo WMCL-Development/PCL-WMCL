@@ -351,3 +351,6 @@ MaskFiles/
 
 # 本地发布产物
 /dist/
+
+# Xamarin/.NET Android build artifact (>100MB), must never be committed
+PCL.Launcher.Android/NativeLibs/arm64-v8a/libassembly-store.so
